@@ -46,9 +46,14 @@ context.
 - `SelectDevice(id)` validates an ID from the latest scan and stores that
   endpoint as the implementation's selected device.
 - `SelectedDevice()` exposes the selected model for application code.
+- `Speak(text)` uses `espeak-ng`, falling back to `espeak`, to synthesize
+  and play speech synchronously.
 
-`Speak(text)` is present but does not synthesize or play speech yet; it returns
-an "not implemented" error until a TTS backend is integrated.
+Install either `espeak-ng` (preferred) or `espeak` and ensure its executable
+is available on `PATH`. The implementation invokes the executable directly
+(without a shell), so speech text is passed as an argument rather than
+interpolated into a command string. Playback uses the system's default output
+device; it does not follow the endpoint selected through `SelectDevice()`.
 
 As with the Windows implementation, selection is local to this implementation:
 it does not change the desktop's system-wide default device and does not start
@@ -62,6 +67,8 @@ device ID.
 - A C toolchain
 - The runtime audio backend and its development/runtime libraries as required
   by the Linux distribution (PulseAudio and/or ALSA)
+- Either `espeak-ng` (preferred) or `espeak` installed and available on
+  `PATH` for `Speak()`
 
 The implementation is guarded by the `linux` build tag and is excluded from
 other operating systems.
