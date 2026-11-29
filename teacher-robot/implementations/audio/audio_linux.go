@@ -4,6 +4,8 @@ package implementations
 
 import (
 	"fmt"
+	"os/exec"
+	"strings"
 	"sync"
 
 	"github.com/DARTVADER1-DROID/distributed-ai-teaching-assistant/teacher-robot/interfaces"
@@ -117,10 +119,31 @@ func (a *LinuxAudio) SelectDevice(deviceID string) error {
 	return nil
 }
 
-// Speak is part of the AudioInterface contract. Text-to-speech playback
-// will be implemented when a speech synthesis backend is selected.
+// Speak synthesizes and plays text using the first available command-line
+// speech engine: espeak-ng, then espeak. The command uses the system's default
+// output device; it does not route audio through SelectDevice().
 func (a *LinuxAudio) Speak(text string) error {
-	return fmt.Errorf("speech synthesis is not implemented yet")
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return fmt.Errorf("speech text must not be empty")
+	}
+
+	engine, err := exec.LookPath("espeak-ng")
+	if err != nil {
+		engine, err = exec.LookPath("espeak")
+	}
+	if err != nil {
+		return fmt.Errorf("no supported speech engine found: install espeak-ng or espeak")
+	}
+
+	cmd := exec.Command(engine, text)
+	if output, err := cmd.CombinedOutput(); err != nil {
+		if len(output) > 0 {
+			return fmt.Errorf("Linux speech synthesis failed: %w: %s", err, strings.TrimSpace(string(output)))
+		}
+		return fmt.Errorf("Linux speech synthesis failed: %w", err)
+	}
+	return nil
 }
 
 // SelectedDevice returns the currently selected endpoint, if one is selected.
