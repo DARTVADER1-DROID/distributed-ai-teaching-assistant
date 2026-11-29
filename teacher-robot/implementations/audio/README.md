@@ -13,20 +13,23 @@ uses the WASAPI backend to enumerate Windows playback and capture endpoints.
 - `SelectDevice(id)` validates an ID from the latest scan and stores that
   endpoint as the implementation's selected device.
 - `SelectedDevice()` exposes the selected model for application code.
+- `Speak(text)` uses the Windows SAPI voice through PowerShell COM to
+  synthesize and play speech. Playback is synchronous and uses the current
+  Windows default output device.
 
-`Speak(text)` is part of the interface but currently returns an
-"not implemented" error; a text-to-speech backend has not been selected yet.
-
-Selection is kept inside this implementation. It does not change Windows'
-system-wide default device and does not start playback or recording; a future
-audio stream implementation must pass the selected native device ID to
-miniaudio when it creates that stream.
+The SAPI speech path uses the Windows speech components and does not add a Go
+TTS dependency. It requires `powershell.exe` and an available SAPI voice.
+Speech currently plays through the Windows default output device; it does not
+follow the endpoint selected through `SelectDevice()`. Device selection is
+kept inside this implementation and does not change Windows' system-wide
+default device or start a miniaudio stream.
 
 ### Build requirements
 
 - Windows
 - Go with CGO enabled
 - A C compiler supported by Go for Windows builds (for example, MinGW-w64)
+- Windows PowerShell with SAPI available at runtime for `Speak()`
 
 The implementation is guarded by the `windows` build tag, so it is excluded
 from non-Windows builds.
