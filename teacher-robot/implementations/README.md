@@ -56,3 +56,28 @@ device ID.
 
 The implementation is guarded by the `linux` build tag and is excluded from
 other operating systems.
+
+## macOS audio
+
+`audio_macos.go` implements the same `interfaces.AudioInterface` contract
+using [malgo](https://github.com/gen2brain/malgo) and miniaudio's Core Audio
+backend.
+
+- `ScanDevices()` returns playback and capture devices with names, opaque
+  IDs, and default-device status.
+- `SelectDevice(id)` validates an ID from the latest scan and stores that
+  endpoint as the implementation's selected device.
+- `SelectedDevice()` exposes the selected model for application code.
+
+Selection remains local to this implementation. It does not change the
+system-wide default audio device and does not start playback or recording.
+A future audio stream must use the selected native device ID.
+
+### Build requirements
+
+- macOS
+- Go with CGO enabled
+- Xcode Command Line Tools (Clang)
+
+The implementation is guarded by the `darwin` build tag and is excluded
+from other operating systems.
