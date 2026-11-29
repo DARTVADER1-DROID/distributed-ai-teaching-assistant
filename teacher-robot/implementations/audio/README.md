@@ -77,19 +77,21 @@ backend.
 - `SelectDevice(id)` validates an ID from the latest scan and stores that
   endpoint as the implementation's selected device.
 - `SelectedDevice()` exposes the selected model for application code.
+- `Speak(text)` invokes the built-in macOS `say` command to synthesize and
+  play speech synchronously.
 
-`Speak(text)` is present but does not synthesize or play speech yet; it returns
-an "not implemented" error until a TTS backend is integrated.
-
-Selection remains local to this implementation. It does not change the
-system-wide default audio device and does not start playback or recording.
-A future audio stream must use the selected native device ID.
+The speech implementation requires the `say` command, which is included with
+macOS. It uses the current macOS default output device and does not route
+speech through the endpoint selected by `SelectDevice()`. Device selection
+remains local to this implementation and does not change the system-wide
+default device or start a miniaudio stream.
 
 ### Build requirements
 
 - macOS
 - Go with CGO enabled
 - Xcode Command Line Tools (Clang)
+- The built-in `say` command at runtime for `Speak()`
 
 The implementation is guarded by the `darwin` build tag and is excluded
 from other operating systems.
