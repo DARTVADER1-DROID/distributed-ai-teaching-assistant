@@ -4,6 +4,7 @@ package implementations
 
 import (
 	"fmt"
+	"os/exec"
 	"sync"
 
 	"github.com/DARTVADER1-DROID/distributed-ai-teaching-assistant/teacher-robot/interfaces"
@@ -18,8 +19,7 @@ type macOSAudioDeviceSelection struct {
 }
 
 // MacOSAudio implements audio-device discovery and selection on macOS.
-// The selected endpoint is retained for a future playback/capture stream;
-// selecting it does not itself start an audio stream.
+// Speech synthesis uses the built-in macOS say command and system default output.
 type MacOSAudio struct {
 	mu       sync.RWMutex
 	devices  map[string]macOSAudioDeviceSelection
@@ -113,10 +113,23 @@ func (a *MacOSAudio) SelectDevice(deviceID string) error {
 	return nil
 }
 
-// Speak is part of the AudioInterface contract. Text-to-speech playback
-// will be implemented when a speech synthesis backend is selected.
+// Speak synthesizes and plays text using the built-in macOS speech synthesizer.
+// Playback is synchronous and uses the current macOS default output device.
+// The selected malgo device is not used by the say command.
 func (a *MacOSAudio) Speak(text string) error {
-	return fmt.Errorf("speech synthesis is not implemented yet")
+	if text == "" {
+		return fmt.Errorf("speech text must not be empty")
+	}
+
+	output, err := exec.Command("say", text).CombinedOutput()
+	if err != nil {
+		if len(output) > 0 {
+			return fmt.Errorf("macOS speech synthesis failed: %w: %s", err, output)
+		}
+		return fmt.Errorf("macOS speech synthesis failed: %w", err)
+	}
+
+	return nil
 }
 
 // SelectedDevice returns the currently selected endpoint, if one is selected.
