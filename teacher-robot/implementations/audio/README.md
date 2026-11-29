@@ -14,6 +14,9 @@ uses the WASAPI backend to enumerate Windows playback and capture endpoints.
   endpoint as the implementation's selected device.
 - `SelectedDevice()` exposes the selected model for application code.
 
+`Speak(text)` is part of the interface but currently returns an
+"not implemented" error; a text-to-speech backend has not been selected yet.
+
 Selection is kept inside this implementation. It does not change Windows'
 system-wide default device and does not start playback or recording; a future
 audio stream implementation must pass the selected native device ID to
@@ -40,6 +43,9 @@ context.
 - `SelectDevice(id)` validates an ID from the latest scan and stores that
   endpoint as the implementation's selected device.
 - `SelectedDevice()` exposes the selected model for application code.
+
+`Speak(text)` is present but does not synthesize or play speech yet; it returns
+an "not implemented" error until a TTS backend is integrated.
 
 As with the Windows implementation, selection is local to this implementation:
 it does not change the desktop's system-wide default device and does not start
@@ -68,6 +74,9 @@ backend.
 - `SelectDevice(id)` validates an ID from the latest scan and stores that
   endpoint as the implementation's selected device.
 - `SelectedDevice()` exposes the selected model for application code.
+
+`Speak(text)` is present but does not synthesize or play speech yet; it returns
+an "not implemented" error until a TTS backend is integrated.
 
 Selection remains local to this implementation. It does not change the
 system-wide default audio device and does not start playback or recording.

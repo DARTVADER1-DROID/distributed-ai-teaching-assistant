@@ -113,6 +113,12 @@ func (a *WindowsAudio) SelectDevice(deviceID string) error {
 	return nil
 }
 
+// Speak is part of the AudioInterface contract. Text-to-speech playback
+// will be implemented when a speech synthesis backend is selected.
+func (a *WindowsAudio) Speak(text string) error {
+	return fmt.Errorf("speech synthesis is not implemented yet")
+}
+
 // SelectedDevice returns the currently selected endpoint, if one is selected.
 // The direction and native ID can be used when creating a malgo audio stream.
 func (a *WindowsAudio) SelectedDevice() (models.AudioDevice, bool) {

@@ -14,4 +14,7 @@ type AudioInterface interface {
 	// ScanDevices. The implementation should return an error for an unknown
 	// ID or a device that is no longer available.
 	SelectDevice(deviceID string) error
+
+	// Speak converts the supplied text to speech and plays it through the selected output device.
+	Speak(text string) error
 }

@@ -117,6 +117,12 @@ func (a *LinuxAudio) SelectDevice(deviceID string) error {
 	return nil
 }
 
+// Speak is part of the AudioInterface contract. Text-to-speech playback
+// will be implemented when a speech synthesis backend is selected.
+func (a *LinuxAudio) Speak(text string) error {
+	return fmt.Errorf("speech synthesis is not implemented yet")
+}
+
 // SelectedDevice returns the currently selected endpoint, if one is selected.
 func (a *LinuxAudio) SelectedDevice() (models.AudioDevice, bool) {
 	a.mu.RLock()
