@@ -27,3 +27,32 @@ miniaudio when it creates that stream.
 
 The implementation is guarded by the `windows` build tag, so it is excluded
 from non-Windows builds.
+
+## Linux audio
+
+`audio_linux.go` implements the same `interfaces.AudioInterface` contract
+using [malgo](https://github.com/gen2brain/malgo). It asks miniaudio to use
+PulseAudio first and ALSA as a fallback when initializing the Linux audio
+context.
+
+- `ScanDevices()` returns output and input devices with names, opaque IDs,
+  and default-device status.
+- `SelectDevice(id)` validates an ID from the latest scan and stores that
+  endpoint as the implementation's selected device.
+- `SelectedDevice()` exposes the selected model for application code.
+
+As with the Windows implementation, selection is local to this implementation:
+it does not change the desktop's system-wide default device and does not start
+playback or recording. A future audio stream must use the selected native
+device ID.
+
+### Build requirements
+
+- Linux
+- Go with CGO enabled
+- A C toolchain
+- The runtime audio backend and its development/runtime libraries as required
+  by the Linux distribution (PulseAudio and/or ALSA)
+
+The implementation is guarded by the `linux` build tag and is excluded from
+other operating systems.
