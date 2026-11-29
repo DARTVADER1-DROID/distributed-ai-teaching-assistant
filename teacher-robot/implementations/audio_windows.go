@@ -66,7 +66,7 @@ func (a *WindowsAudio) ScanDevices() ([]models.AudioDevice, error) {
 
 		for i := range infos {
 			info := infos[i]
-			id := enumeration.direction.String() + ":" + info.ID.String()
+			id := string(enumeration.direction) + ":" + info.ID.String()
 			device := models.AudioDevice{
 				ID:        id,
 				Name:      info.Name(),
