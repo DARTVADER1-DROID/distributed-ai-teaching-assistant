@@ -3,7 +3,9 @@
 package implementations
 
 import (
+	"encoding/base64"
 	"fmt"
+	"os/exec"
 	"sync"
 
 	"github.com/DARTVADER1-DROID/distributed-ai-teaching-assistant/teacher-robot/interfaces"
@@ -18,8 +20,7 @@ type audioDeviceSelection struct {
 }
 
 // WindowsAudio implements audio-device discovery and selection on Windows.
-// The selected endpoint is retained for a future playback/capture stream;
-// selecting it does not itself start an audio stream.
+// Speech synthesis uses the Windows SAPI voice and the system default output.
 type WindowsAudio struct {
 	mu       sync.RWMutex
 	devices  map[string]audioDeviceSelection
@@ -113,10 +114,40 @@ func (a *WindowsAudio) SelectDevice(deviceID string) error {
 	return nil
 }
 
-// Speak is part of the AudioInterface contract. Text-to-speech playback
-// will be implemented when a speech synthesis backend is selected.
+// Speak synthesizes and plays text using the Windows SAPI voice.
+// Playback is synchronous and uses the current Windows default output device.
+// The selected malgo device is not used by SAPI.
 func (a *WindowsAudio) Speak(text string) error {
-	return fmt.Errorf("speech synthesis is not implemented yet")
+	if text == "" {
+		return fmt.Errorf("speech text must not be empty")
+	}
+
+	// Pass text as Base64 so quotes, newlines, and other user content cannot
+	// alter the PowerShell command that invokes SAPI.
+	encodedText := base64.StdEncoding.EncodeToString([]byte(text))
+	script := fmt.Sprintf(
+		"$text = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('%s')); "+
+			"$voice = New-Object -ComObject SAPI.SpVoice; "+
+			"[void]$voice.Speak($text, 0)",
+		encodedText,
+	)
+
+	output, err := exec.Command(
+		"powershell.exe",
+		"-NoLogo",
+		"-NoProfile",
+		"-NonInteractive",
+		"-Command",
+		script,
+	).CombinedOutput()
+	if err != nil {
+		if len(output) > 0 {
+			return fmt.Errorf("Windows speech synthesis failed: %w: %s", err, output)
+		}
+		return fmt.Errorf("Windows speech synthesis failed: %w", err)
+	}
+
+	return nil
 }
 
 // SelectedDevice returns the currently selected endpoint, if one is selected.
