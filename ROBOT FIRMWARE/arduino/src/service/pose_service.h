@@ -70,7 +70,9 @@ public:
         if (poses.size() >= MAX_POSES) {
             throw std::length_error("PoseService: maximum of 14 poses reached");
         }
-        poses.emplace_back(name);
+        Pose newPose(name);
+        poseValidator.validatePose(newPose);
+        poses.push_back(newPose);
     }
 
     void addPose(const Pose& pose) {
