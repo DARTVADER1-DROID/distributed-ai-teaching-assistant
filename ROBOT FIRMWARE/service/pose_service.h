@@ -12,15 +12,16 @@ public:
     static constexpr uint16_t MAX_POSES = 64;
 
 private:
-    static constexpr uint8_t STORAGE_VERSION = 1;
+    static constexpr uint8_t STORAGE_VERSION = 2;
     static constexpr size_t NAME_SIZE = 48;
-    static constexpr size_t EXPRESSION_SIZE = 32;
+    static constexpr size_t EXPRESSION_LINE_SIZE = Pose::LCD_LINE_LENGTH + 1;
     static constexpr size_t SERVO_NAME_SIZE = 24;
 
     struct StoredPose {
         uint8_t version;
         char name[NAME_SIZE];
-        char expression[EXPRESSION_SIZE];
+        char expressionLine1[EXPRESSION_LINE_SIZE];
+        char expressionLine2[EXPRESSION_LINE_SIZE];
         char servoNames[Pose::SERVO_COUNT][SERVO_NAME_SIZE];
         float angles[Pose::SERVO_COUNT];
     };
@@ -31,7 +32,9 @@ private:
 
     int findIndex(const String& name) const {
         for (size_t i = 0; i < poses.size(); ++i) {
-            if (poses[i].getName() == name) return static_cast<int>(i);
+            if (poses[i].getName() == name) {
+                return static_cast<int>(i);
+            }
         }
         return -1;
     }
@@ -39,7 +42,6 @@ private:
     int requireIndex(const String& name) const {
         String key = name;
         key.trim();
-
         if (key.isEmpty()) {
             throw std::invalid_argument("PoseService: pose name is empty");
         }
@@ -58,14 +60,16 @@ private:
     }
 
     static void copyText(char* target, size_t size, const String& value) {
-        if (value.isEmpty() || value.length() >= size) {
-            throw std::length_error("PoseService: text exceeds storage capacity");
+        if (value.length() >= size) {
+            throw std::length_error(
+                "PoseService: text exceeds NVS storage capacity"
+            );
         }
         memcpy(target, value.c_str(), value.length() + 1);
     }
 
     static bool validText(const char* value, size_t size) {
-        return memchr(value, '\0', size) != nullptr && value[0] != '\0';
+        return memchr(value, '\0', size) != nullptr;
     }
 
     static String storageKey(uint16_t index) {
@@ -75,8 +79,12 @@ private:
     static StoredPose encode(const Pose& pose) {
         StoredPose record{};
         record.version = STORAGE_VERSION;
+
         copyText(record.name, sizeof(record.name), pose.getName());
-        copyText(record.expression, sizeof(record.expression), pose.getExpression());
+        copyText(record.expressionLine1, sizeof(record.expressionLine1),
+                 pose.getExpressionLine1());
+        copyText(record.expressionLine2, sizeof(record.expressionLine2),
+                 pose.getExpressionLine2());
 
         for (uint8_t i = 0; i < Pose::SERVO_COUNT; ++i) {
             const ServoPosition& servo = pose.getServoPosition(i);
@@ -90,18 +98,28 @@ private:
     static Pose decode(const StoredPose& record) {
         if (record.version != STORAGE_VERSION ||
             !validText(record.name, sizeof(record.name)) ||
-            !validText(record.expression, sizeof(record.expression))) {
+            record.name[0] == '\0' ||
+            !validText(record.expressionLine1, sizeof(record.expressionLine1)) ||
+            !validText(record.expressionLine2, sizeof(record.expressionLine2))) {
             throw std::runtime_error("PoseService: invalid NVS pose record");
         }
 
-        Pose pose{String(record.name)};
-        pose.updateExpression(String(record.expression));
+        Pose pose(String(record.name));
+        pose.updateExpression(
+            String(record.expressionLine1),
+            String(record.expressionLine2)
+        );
 
         for (uint8_t i = 0; i < Pose::SERVO_COUNT; ++i) {
-            if (!validText(record.servoNames[i], sizeof(record.servoNames[i]))) {
+            if (!validText(record.servoNames[i], sizeof(record.servoNames[i])) ||
+                record.servoNames[i][0] == '\0') {
                 throw std::runtime_error("PoseService: invalid NVS servo name");
             }
-            pose.addServoPosition(i, String(record.servoNames[i]), record.angles[i]);
+            pose.addServoPosition(
+                i,
+                String(record.servoNames[i]),
+                record.angles[i]
+            );
         }
         return pose;
     }
@@ -109,7 +127,6 @@ private:
 public:
     PoseService() = default;
 
-    // Call once during setup().
     void beginStorage() {
         if (!storageOpen) {
             if (!nvs.begin("robotposes", false)) {
@@ -128,7 +145,6 @@ public:
 
     void saveToNVS() {
         requireStorage();
-
         if (poses.size() > MAX_POSES) {
             throw std::length_error("PoseService: maximum of 64 poses exceeded");
         }
@@ -208,8 +224,12 @@ public:
     void createPose(const String& name) {
         String validName = name;
         validName.trim();
+
         if (validName.isEmpty()) {
             throw std::invalid_argument("PoseService: pose name is empty");
+        }
+        if (validName.length() >= NAME_SIZE) {
+            throw std::length_error("PoseService: pose name exceeds 47 characters");
         }
         if (findIndex(validName) >= 0) {
             throw std::invalid_argument("PoseService: pose already exists");
@@ -223,6 +243,9 @@ public:
     void addPose(const Pose& pose) {
         if (!pose.hasName()) {
             throw std::invalid_argument("PoseService: pose must have a name");
+        }
+        if (pose.getName().length() >= NAME_SIZE) {
+            throw std::length_error("PoseService: pose name exceeds storage capacity");
         }
         if (findIndex(pose.getName()) >= 0) {
             throw std::invalid_argument("PoseService: pose already exists");
@@ -257,8 +280,12 @@ public:
         poses[index] = updatedPose;
     }
 
-    void updateServoPosition(const String& name, uint8_t channel,
-                             const String& channelName, float angle) {
+    void updateServoPosition(
+        const String& name,
+        uint8_t channel,
+        const String& channelName,
+        float angle
+    ) {
         poses[requireIndex(name)].addServoPosition(channel, channelName, angle);
     }
 
@@ -266,8 +293,13 @@ public:
         poses[requireIndex(name)].updateServoPosition(channel, angle);
     }
 
-    void updateExpression(const String& name, const String& expression) {
-        poses[requireIndex(name)].updateExpression(expression);
+    // The pose name selects the instance; both strings are literal LCD rows.
+    void updateExpression(
+        const String& poseName,
+        const String& firstLine,
+        const String& secondLine
+    ) {
+        poses[requireIndex(poseName)].updateExpression(firstLine, secondLine);
     }
 
     void deletePose(const String& name) {
