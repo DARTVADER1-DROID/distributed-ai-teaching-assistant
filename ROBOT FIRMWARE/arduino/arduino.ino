@@ -7,6 +7,7 @@
 
 #include "src/models/pose.h"
 #include "src/service/pose_service.h"
+#include "src/storage/pose_storage.h"
 #include "src/drivers/face.h"
 #include "src/drivers/servo_motor.h"
 
@@ -22,6 +23,7 @@ Adafruit_PWMServoDriver pca9685(PCA9685_ADDRESS);
 ServoMotor servoMotor(pca9685);
 Face face(FACE_I2C_ADDRESS);
 PoseService poseService;
+PoseStorage poseStorage;
 
 char serialCommandBuffer[SERIAL_COMMAND_CAPACITY];
 size_t serialCommandLength = 0;
@@ -222,11 +224,13 @@ void setup() {
     Serial.println(F("[OK] FACE_READY"));
 
     try {
-        poseService.beginStorage();
-        poseService.loadFromNVS();
+        poseStorage.begin();
+        std::vector<Pose> loadedPoses;
+        poseStorage.load(loadedPoses);
+        poseService.replaceAll(loadedPoses);
         poseStorageReady = true;
 
-        if (poseService.wasLegacyMigrationPerformed()) {
+        if (poseStorage.wasLegacyMigrationPerformed()) {
             Serial.println(F("[OK] LEGACY_POSE_STORAGE_MIGRATED_TO_V4"));
         }
 
