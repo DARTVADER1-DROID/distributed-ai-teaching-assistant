@@ -63,8 +63,10 @@ public:
             static_cast<uint32_t>(
                 (maxPulseUs - minPulseUs) * (angle / 180.0f)
             );
+        const uint32_t scaledTicks =
+            pulseWidthUs * 4096UL * DEFAULT_FREQUENCY_HZ;
         const uint16_t pwmTicks = static_cast<uint16_t>(
-            pulseWidthUs * 4096UL / 1000000UL * DEFAULT_FREQUENCY_HZ
+            (scaledTicks + 500000UL) / 1000000UL
         );
         controller.setPWM(channel, 0, pwmTicks);
     }
