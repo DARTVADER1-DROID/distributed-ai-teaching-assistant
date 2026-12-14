@@ -193,13 +193,16 @@ public:
             }
         }
 
-        for (uint16_t i = static_cast<uint16_t>(records.size()); i < oldCount; ++i) {
-            removeStoredPose(i);
-        }
-
+        // Commit the new visible record count before cleaning obsolete keys.
+        // A reset during cleanup can leave harmless orphaned keys, not missing
+        // records referenced by the active count.
         if (nvs.putUShort("count", static_cast<uint16_t>(records.size())) !=
             sizeof(uint16_t)) {
             throw std::runtime_error("PoseService: failed to save pose count");
+        }
+
+        for (uint16_t i = static_cast<uint16_t>(records.size()); i < oldCount; ++i) {
+            removeStoredPose(i);
         }
     }
 
