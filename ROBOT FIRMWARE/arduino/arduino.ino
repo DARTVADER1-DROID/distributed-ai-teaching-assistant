@@ -1,7 +1,14 @@
 #include <Arduino.h>
+#include <Wire.h>
 
-// ESP32 DevKit V1 Arduino entry point.
-// Keep setup() short; long-running work belongs in non-blocking services.
+// Compile-check the firmware modules from the Arduino entry point.
+#include "../models/pose.h"
+#include "../service/pose_service.h"
+#include "../drivers/face.h"
+#include "../drivers/servo_motor.h"
+
+// ESP32 DevKit V1: application initialization and the non-blocking event loop
+// will be added here. Keep hardware ownership outside the data models.
 
 void setup() {
     Serial.begin(115200);
@@ -10,7 +17,5 @@ void setup() {
 }
 
 void loop() {
-    // Robot event loop will be implemented here.
-    // Avoid long delay() calls so servo, display, and communication
-    // services can remain responsive.
+    // Keep this loop non-blocking so motion and communication stay responsive.
 }
