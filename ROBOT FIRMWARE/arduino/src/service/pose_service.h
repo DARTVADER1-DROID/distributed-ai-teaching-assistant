@@ -155,6 +155,11 @@ private:
         return ~crc;
     }
 
+    static bool containsEmbeddedNull(const String& value) {
+        return value.length() > 0 &&
+            memchr(value.c_str(), '\0', value.length()) != nullptr;
+    }
+
     static void validateText(const String& value, size_t maximumLength,
                              bool allowEmpty, const char* fieldName) {
         if (!allowEmpty && value.isEmpty()) {
@@ -163,7 +168,7 @@ private:
         if (value.length() > maximumLength) {
             throw std::length_error(fieldName);
         }
-        if (value.indexOf('\0') >= 0) {
+        if (containsEmbeddedNull(value)) {
             throw std::invalid_argument("PoseService: text cannot contain null bytes");
         }
     }
@@ -388,7 +393,7 @@ private:
             throw std::runtime_error("PoseService: invalid legacy version-3 pose");
         }
 
-        Pose pose(String(record.name));
+        Pose pose{String(record.name)};
         pose.updateExpression(String(record.expression));
 
         for (uint8_t channel = 0; channel < Pose::SERVO_COUNT; ++channel) {
@@ -612,7 +617,7 @@ public:
         if (name.length() > Pose::MAX_NAME_LENGTH) {
             throw std::length_error("PoseService: pose name must not exceed 47 bytes");
         }
-        if (name.indexOf('\0') >= 0) {
+        if (containsEmbeddedNull(name)) {
             throw std::invalid_argument("PoseService: pose name cannot contain null bytes");
         }
         if (findIndex(name) >= 0) {
