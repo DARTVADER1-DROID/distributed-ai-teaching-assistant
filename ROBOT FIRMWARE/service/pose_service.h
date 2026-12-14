@@ -12,16 +12,15 @@ public:
     static constexpr uint16_t MAX_POSES = 64;
 
 private:
-    static constexpr uint8_t STORAGE_VERSION = 2;
+    static constexpr uint8_t STORAGE_VERSION = 3;
     static constexpr size_t NAME_SIZE = 48;
-    static constexpr size_t EXPRESSION_LINE_SIZE = Pose::LCD_LINE_LENGTH + 1;
+    static constexpr size_t EXPRESSION_SIZE = 64;
     static constexpr size_t SERVO_NAME_SIZE = 24;
 
     struct StoredPose {
         uint8_t version;
         char name[NAME_SIZE];
-        char expressionLine1[EXPRESSION_LINE_SIZE];
-        char expressionLine2[EXPRESSION_LINE_SIZE];
+        char expression[EXPRESSION_SIZE];
         char servoNames[Pose::SERVO_COUNT][SERVO_NAME_SIZE];
         float angles[Pose::SERVO_COUNT];
     };
@@ -81,10 +80,8 @@ private:
         record.version = STORAGE_VERSION;
 
         copyText(record.name, sizeof(record.name), pose.getName());
-        copyText(record.expressionLine1, sizeof(record.expressionLine1),
-                 pose.getExpressionLine1());
-        copyText(record.expressionLine2, sizeof(record.expressionLine2),
-                 pose.getExpressionLine2());
+        copyText(record.expression, sizeof(record.expression),
+                 pose.getExpression());
 
         for (uint8_t i = 0; i < Pose::SERVO_COUNT; ++i) {
             const ServoPosition& servo = pose.getServoPosition(i);
@@ -99,16 +96,12 @@ private:
         if (record.version != STORAGE_VERSION ||
             !validText(record.name, sizeof(record.name)) ||
             record.name[0] == '\0' ||
-            !validText(record.expressionLine1, sizeof(record.expressionLine1)) ||
-            !validText(record.expressionLine2, sizeof(record.expressionLine2))) {
+            !validText(record.expression, sizeof(record.expression))) {
             throw std::runtime_error("PoseService: invalid NVS pose record");
         }
 
         Pose pose{String(record.name)};
-        pose.updateExpression(
-            String(record.expressionLine1),
-            String(record.expressionLine2)
-        );
+        pose.updateExpression(String(record.expression));
 
         for (uint8_t i = 0; i < Pose::SERVO_COUNT; ++i) {
             if (!validText(record.servoNames[i], sizeof(record.servoNames[i])) ||
@@ -293,13 +286,9 @@ public:
         poses[requireIndex(name)].updateServoPosition(channel, angle);
     }
 
-    // The pose name selects the instance; both strings are literal LCD rows.
-    void updateExpression(
-        const String& poseName,
-        const String& firstLine,
-        const String& secondLine
-    ) {
-        poses[requireIndex(poseName)].updateExpression(firstLine, secondLine);
+    // Store one opaque expression value; display interpretation belongs to Face.
+    void updateExpression(const String& poseName, const String& expression) {
+        poses[requireIndex(poseName)].updateExpression(expression);
     }
 
     void deletePose(const String& name) {
