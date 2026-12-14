@@ -17,7 +17,6 @@ private:
     static constexpr size_t NAME_SIZE = 48;
     static constexpr size_t EXPRESSION_SIZE = 64;
     static constexpr size_t SERVO_NAME_SIZE = 24;
-    static constexpr char NVS_NAMESPACE[] = "robotposes";
 
     struct StoredPose {
         uint8_t version;
@@ -122,7 +121,7 @@ private:
             throw std::runtime_error("PoseService: invalid NVS pose record");
         }
 
-        Pose pose(String(record.name));
+        Pose pose{String(record.name)};
         pose.updateExpression(String(record.expression));
 
         for (uint8_t i = 0; i < Pose::SERVO_COUNT; ++i) {
@@ -156,7 +155,7 @@ public:
         if (storageOpen) {
             return;
         }
-        if (!nvs.begin(NVS_NAMESPACE, false)) {
+        if (!nvs.begin("robotposes", false)) {
             throw std::runtime_error("PoseService: cannot open NVS namespace");
         }
         storageOpen = true;
@@ -299,16 +298,28 @@ public:
 
     void updateServoPosition(const String& name, uint8_t channel,
                              const String& channelName, float angle) {
-        poses[requireIndex(name)].addServoPosition(channel, channelName, angle);
+        const int index = requireIndex(name);
+        Pose updated = poses[index];
+        updated.addServoPosition(channel, channelName, angle);
+        validateForStorage(updated);
+        poses[index] = updated;
     }
 
     void updateServoAngle(const String& name, uint8_t channel, float angle) {
-        poses[requireIndex(name)].updateServoPosition(channel, angle);
+        const int index = requireIndex(name);
+        Pose updated = poses[index];
+        updated.updateServoPosition(channel, angle);
+        validateForStorage(updated);
+        poses[index] = updated;
     }
 
     // The expression remains opaque; display interpretation belongs to the caller.
     void updateExpression(const String& poseName, const String& expression) {
-        poses[requireIndex(poseName)].updateExpression(expression);
+        const int index = requireIndex(poseName);
+        Pose updated = poses[index];
+        updated.updateExpression(expression);
+        validateForStorage(updated);
+        poses[index] = updated;
     }
 
     void deletePose(const String& name) {
