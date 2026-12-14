@@ -13,12 +13,12 @@
 namespace {
 constexpr uint8_t I2C_SDA_PIN = 21;
 constexpr uint8_t I2C_SCL_PIN = 22;
-constexpr uint8_t PCA9685_I2C_ADDRESS = 0x40;
+constexpr uint8_t PCA9685_ADDRESS = 0x40;
 constexpr uint8_t FACE_I2C_ADDRESS = 0x27;
 constexpr uint32_t SERIAL_BAUD_RATE = 115200;
 constexpr size_t SERIAL_COMMAND_CAPACITY = 64;
 
-Adafruit_PWMServoDriver pca9685(PCA9685_I2C_ADDRESS);
+Adafruit_PWMServoDriver pca9685(PCA9685_ADDRESS);
 ServoMotor servoMotor(pca9685);
 Face face(FACE_I2C_ADDRESS);
 PoseService poseService;
