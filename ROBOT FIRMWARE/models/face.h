@@ -55,25 +55,28 @@ public:
         lcd.print(text.substring(0, LCD_COLUMNS - column));
     }
 
-    // Display the literal two-line expression stored in a Pose.
-    // No expression-name lookup or interpretation is performed.
-    void displayExpression(
-        const String& firstLine,
-        const String& secondLine
-    ) {
+    // Face owns interpretation of the single expression string.
+    // A newline separates LCD rows; without one, text appears on row 0.
+    void displayExpression(const String& expression) {
         requireInitialized();
         lcd.clear();
 
+        const int separator = expression.indexOf('\n');
+        const String firstLine = separator < 0
+            ? expression
+            : expression.substring(0, separator);
+        const String secondLine = separator < 0
+            ? String("")
+            : expression.substring(separator + 1);
+
         lcd.setCursor(0, 0);
         lcd.print(firstLine.substring(0, LCD_COLUMNS));
-
         lcd.setCursor(0, 1);
         lcd.print(secondLine.substring(0, LCD_COLUMNS));
     }
 
-    // General-purpose two-row text display.
-    void display(const String& firstLine, const String& secondLine = "") {
-        displayExpression(firstLine, secondLine);
+    void display(const String& expression) {
+        displayExpression(expression);
     }
 
     void clear() {
