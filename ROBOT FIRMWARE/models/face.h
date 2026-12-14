@@ -19,26 +19,20 @@ private:
                 "Face: LCD column must be between 0 and 15"
             );
         }
-
         if (row >= LCD_ROWS) {
-            throw std::out_of_range(
-                "Face: LCD row must be 0 or 1"
-            );
+            throw std::out_of_range("Face: LCD row must be 0 or 1");
         }
     }
 
     void requireInitialized() const {
         if (!initialized) {
-            throw std::logic_error(
-                "Face: call begin() before using the LCD"
-            );
+            throw std::logic_error("Face: call begin() before using the LCD");
         }
     }
 
 public:
     explicit Face(uint8_t i2cAddress = 0x27)
-        : lcd(i2cAddress, LCD_COLUMNS, LCD_ROWS),
-          initialized(false) {
+        : lcd(i2cAddress, LCD_COLUMNS, LCD_ROWS), initialized(false) {
         if (i2cAddress < 0x03 || i2cAddress > 0x77) {
             throw std::out_of_range(
                 "Face: I2C address must be a valid 7-bit address (0x03-0x77)"
@@ -54,20 +48,20 @@ public:
         initialized = true;
     }
 
-    // Print text from a specified LCD cursor position.
-    // Text extending beyond the row is clipped by the LCD.
     void print(const String& text, uint8_t column = 0, uint8_t row = 0) {
         requireInitialized();
         validatePosition(column, row);
-
         lcd.setCursor(column, row);
         lcd.print(text.substring(0, LCD_COLUMNS - column));
     }
 
-    // Replace both LCD rows. Each line is clipped to 16 characters.
-    void display(const String& firstLine, const String& secondLine = "") {
+    // Display the literal two-line expression stored in a Pose.
+    // No expression-name lookup or interpretation is performed.
+    void displayExpression(
+        const String& firstLine,
+        const String& secondLine
+    ) {
         requireInitialized();
-
         lcd.clear();
 
         lcd.setCursor(0, 0);
@@ -77,6 +71,11 @@ public:
         lcd.print(secondLine.substring(0, LCD_COLUMNS));
     }
 
+    // General-purpose two-row text display.
+    void display(const String& firstLine, const String& secondLine = "") {
+        displayExpression(firstLine, secondLine);
+    }
+
     void clear() {
         requireInitialized();
         lcd.clear();
@@ -84,7 +83,6 @@ public:
 
     void setBacklight(bool enabled) {
         requireInitialized();
-
         if (enabled) {
             lcd.backlight();
         } else {
@@ -92,7 +90,5 @@ public:
         }
     }
 
-    bool isInitialized() const {
-        return initialized;
-    }
+    bool isInitialized() const { return initialized; }
 };
