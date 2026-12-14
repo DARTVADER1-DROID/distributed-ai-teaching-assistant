@@ -10,13 +10,13 @@
 // Owns the in-memory pose collection and its explicit NVS persistence.
 class PoseService {
 public:
-    static constexpr uint16_t MAX_POSES = 64;
+    static constexpr uint16_t MAX_POSES = 14;
 
 private:
     static constexpr uint8_t STORAGE_VERSION = 3;
-    static constexpr size_t NAME_SIZE = 48;
-    static constexpr size_t EXPRESSION_SIZE = 64;
-    static constexpr size_t SERVO_NAME_SIZE = 24;
+    static constexpr size_t NAME_SIZE = Pose::MAX_NAME_LENGTH + 1;
+    static constexpr size_t EXPRESSION_SIZE = Pose::MAX_EXPRESSION_LENGTH + 1;
+    static constexpr size_t SERVO_NAME_SIZE = ServoPosition::MAX_CHANNEL_NAME_LENGTH + 1;
 
     struct StoredPose {
         uint8_t version;
@@ -67,16 +67,17 @@ private:
         if (!pose.hasName()) {
             throw std::invalid_argument("PoseService: pose must have a name");
         }
-        if (pose.getName().length() >= NAME_SIZE) {
-            throw std::length_error("PoseService: pose name exceeds 47 bytes");
+        if (pose.getName().length() > Pose::MAX_NAME_LENGTH) {
+            throw std::length_error("PoseService: pose name must not exceed 47 bytes");
         }
-        if (pose.getExpression().length() >= EXPRESSION_SIZE) {
-            throw std::length_error("PoseService: expression exceeds 63 bytes");
+        if (pose.getExpression().length() > Pose::MAX_EXPRESSION_LENGTH) {
+            throw std::length_error("PoseService: expression must not exceed 63 bytes");
         }
 
         for (uint8_t i = 0; i < Pose::SERVO_COUNT; ++i) {
-            if (pose.getServoPosition(i).getChannelName().length() >= SERVO_NAME_SIZE) {
-                throw std::length_error("PoseService: servo name exceeds 23 bytes");
+            if (pose.getServoPosition(i).getChannelName().length() >
+                ServoPosition::MAX_CHANNEL_NAME_LENGTH) {
+                throw std::length_error("PoseService: servo channel name must not exceed 23 bytes");
             }
         }
     }
@@ -95,6 +96,14 @@ private:
 
     static String storageKey(uint16_t index) {
         return String("p") + String(index);
+    }
+
+    static void requireCapacity(size_t requestedCount) {
+        if (requestedCount > MAX_POSES) {
+            const String message = String("PoseService: maximum of ") +
+                String(MAX_POSES) + " poses reached";
+            throw std::length_error(message.c_str());
+        }
     }
 
     static StoredPose encode(const Pose& pose) {
@@ -172,6 +181,7 @@ public:
     // Persist the current RAM snapshot. Call explicitly after a group of edits.
     void saveToNVS() {
         requireStorage();
+        requireCapacity(poses.size());
         const uint16_t oldCount = nvs.getUShort("count", 0);
         if (oldCount > MAX_POSES) {
             throw std::runtime_error("PoseService: invalid existing NVS pose count");
@@ -255,15 +265,13 @@ public:
 
     void createPose(const String& value) {
         const String name = normalizedName(value);
-        if (name.length() >= NAME_SIZE) {
-            throw std::length_error("PoseService: pose name exceeds 47 bytes");
+        if (name.length() > Pose::MAX_NAME_LENGTH) {
+            throw std::length_error("PoseService: pose name must not exceed 47 bytes");
         }
         if (findIndex(name) >= 0) {
             throw std::invalid_argument("PoseService: pose already exists");
         }
-        if (poses.size() >= MAX_POSES) {
-            throw std::length_error("PoseService: maximum of 64 poses reached");
-        }
+        requireCapacity(poses.size() + 1);
         poses.emplace_back(name);
     }
 
@@ -272,9 +280,7 @@ public:
         if (findIndex(pose.getName()) >= 0) {
             throw std::invalid_argument("PoseService: pose already exists");
         }
-        if (poses.size() >= MAX_POSES) {
-            throw std::length_error("PoseService: maximum of 64 poses reached");
-        }
+        requireCapacity(poses.size() + 1);
         poses.push_back(pose);
     }
 
