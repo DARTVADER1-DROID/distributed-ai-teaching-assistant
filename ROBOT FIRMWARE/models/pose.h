@@ -4,30 +4,28 @@
 #include <math.h>
 #include <stdexcept>
 
-// A value object describing one servo's position inside a pose.
-// It stores configuration only; it does not generate PWM.
+// Stores one servo's configuration inside a pose.
 class ServoPosition {
 private:
     uint8_t channel;
     String channelName;
     float angle;
 
-    static void validateChannel(uint8_t servoChannel) {
-        if (servoChannel >= PoseChannelLimit()) {
+    static void validateChannel(uint8_t value) {
+        if (value >= PoseChannelLimit()) {
             throw std::out_of_range(
                 "ServoPosition: channel must be between 0 and 7"
             );
         }
     }
 
-    static void validateAngle(float servoAngle) {
-        if (!isfinite(servoAngle)) {
+    static void validateAngle(float value) {
+        if (!isfinite(value)) {
             throw std::invalid_argument(
-                "ServoPosition: angle must be a finite number"
+                "ServoPosition: angle must be finite"
             );
         }
-
-        if (servoAngle < 0.0f || servoAngle > 180.0f) {
+        if (value < 0.0f || value > 180.0f) {
             throw std::out_of_range(
                 "ServoPosition: angle must be between 0 and 180 degrees"
             );
@@ -41,13 +39,11 @@ private:
     static String validateName(const String& value) {
         String candidate = value;
         candidate.trim();
-
         if (candidate.isEmpty()) {
             throw std::invalid_argument(
                 "ServoPosition: channel name cannot be empty"
             );
         }
-
         return candidate;
     }
 
@@ -56,11 +52,7 @@ public:
         : channel(0), channelName("SERVO_0"), angle(90.0f) {
     }
 
-    ServoPosition(
-        uint8_t servoChannel,
-        const String& name,
-        float servoAngle
-    )
+    ServoPosition(uint8_t servoChannel, const String& name, float servoAngle)
         : channel(servoChannel),
           channelName(validateName(name)),
           angle(servoAngle) {
@@ -68,21 +60,13 @@ public:
         validateAngle(servoAngle);
     }
 
-    uint8_t getChannel() const {
-        return channel;
-    }
+    uint8_t getChannel() const { return channel; }
+    const String& getChannelName() const { return channelName; }
+    float getAngle() const { return angle; }
 
-    const String& getChannelName() const {
-        return channelName;
-    }
-
-    float getAngle() const {
-        return angle;
-    }
-
-    void setAngle(float servoAngle) {
-        validateAngle(servoAngle);
-        angle = servoAngle;
+    void setAngle(float value) {
+        validateAngle(value);
+        angle = value;
     }
 };
 
@@ -90,20 +74,20 @@ class Pose {
 public:
     static constexpr uint8_t SERVO_COUNT = 8;
     static constexpr float DEFAULT_SERVO_ANGLE = 90.0f;
+    static constexpr uint8_t LCD_LINE_LENGTH = 16;
 
 private:
     String name;
     ServoPosition servoPositions[SERVO_COUNT];
-    String expression;
+    String expressionLine1;
+    String expressionLine2;
 
-    static String validateText(const String& value, const char* fieldName) {
+    static String validateName(const String& value) {
         String candidate = value;
         candidate.trim();
-
         if (candidate.isEmpty()) {
-            throw std::invalid_argument(fieldName);
+            throw std::invalid_argument("Pose: name cannot be empty");
         }
-
         return candidate;
     }
 
@@ -115,8 +99,18 @@ private:
         }
     }
 
+    static String validateExpressionLine(const String& value) {
+        if (value.length() > LCD_LINE_LENGTH) {
+            throw std::length_error(
+                "Pose: LCD expression line cannot exceed 16 characters"
+            );
+        }
+        // Do not trim: leading and trailing spaces are useful for LCD alignment.
+        return value;
+    }
+
 public:
-    Pose() : name(""), expression("IDLE") {
+    Pose() : name(""), expressionLine1(""), expressionLine2("") {
         for (uint8_t channel = 0; channel < SERVO_COUNT; ++channel) {
             servoPositions[channel] = ServoPosition(
                 channel,
@@ -131,38 +125,26 @@ public:
     }
 
     void setName(const String& poseName) {
-        name = validateText(poseName, "Pose: name cannot be empty");
+        name = validateName(poseName);
     }
 
-    const String& getName() const {
-        return name;
-    }
+    const String& getName() const { return name; }
+    bool hasName() const { return !name.isEmpty(); }
 
-    bool hasName() const {
-        return !name.isEmpty();
-    }
-
-    // Add or replace the stored configuration for one servo channel.
     void addServoPosition(
         uint8_t channel,
         const String& channelName,
         float angle
     ) {
         validateChannel(channel);
-
-        const ServoPosition candidate(channel, channelName, angle);
-
-        // Channel is the identity; adding it again intentionally replaces it.
-        servoPositions[channel] = candidate;
+        servoPositions[channel] = ServoPosition(channel, channelName, angle);
     }
 
-    // Change only the angle while preserving the channel's descriptive name.
     void updateServoPosition(uint8_t channel, float angle) {
         validateChannel(channel);
         servoPositions[channel].setAngle(angle);
     }
 
-    // Backward-compatible method name.
     void setServoAngle(uint8_t channel, float angle) {
         updateServoPosition(channel, angle);
     }
@@ -181,23 +163,16 @@ public:
         return servoPositions;
     }
 
-    void updateExpression(const String& faceExpression) {
-        expression = validateText(
-            faceExpression,
-            "Pose: face expression cannot be empty"
-        );
+    // Store the actual two-line text that should appear on the 16x2 LCD.
+    void updateExpression(const String& firstLine, const String& secondLine) {
+        expressionLine1 = validateExpressionLine(firstLine);
+        expressionLine2 = validateExpressionLine(secondLine);
     }
 
-    // Backward-compatible method name.
-    void setFaceExpression(const String& faceExpression) {
-        updateExpression(faceExpression);
+    void setExpression(const String& firstLine, const String& secondLine) {
+        updateExpression(firstLine, secondLine);
     }
 
-    const String& getExpression() const {
-        return expression;
-    }
-
-    const String& getFaceExpression() const {
-        return expression;
-    }
+    const String& getExpressionLine1() const { return expressionLine1; }
+    const String& getExpressionLine2() const { return expressionLine2; }
 };
