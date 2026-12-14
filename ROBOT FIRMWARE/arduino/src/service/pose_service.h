@@ -4,14 +4,17 @@
 #include <vector>
 #include <stdexcept>
 #include <cstring>
-#include "../storage/snapshot_codec.h"
+#include "../models/pose.h"
+#include "../models/pose_validator.h"
 
-// Owns the in-memory pose collection and its CRUD rules. No hardware or storage.
+// Owns only the in-memory pose collection and its CRUD rules.
+// Validation is supplied through IPoseValidator; no storage or hardware.
 class PoseService {
 public:
-    static constexpr uint16_t MAX_POSES = SnapshotCodec::MAX_POSES;
+    static constexpr uint16_t MAX_POSES = PoseLimits::MAX_POSES;
 
 private:
+    const IPoseValidator& poseValidator;
     std::vector<Pose> poses;
 
     static String normalizedName(const String& value) {
@@ -47,11 +50,12 @@ private:
     }
 
     void validateCollection(const std::vector<Pose>& collection) const {
-        SnapshotCodec::validateCollection(collection);
+        poseValidator.validateCollection(collection);
     }
 
 public:
-    PoseService() {
+    explicit PoseService(const IPoseValidator& validator)
+        : poseValidator(validator) {
         poses.reserve(MAX_POSES);
     }
 
@@ -70,7 +74,7 @@ public:
     }
 
     void addPose(const Pose& pose) {
-        SnapshotCodec::validatePose(pose);
+        poseValidator.validatePose(pose);
         if (findIndex(pose.getName()) >= 0) {
             throw std::invalid_argument("PoseService: pose already exists");
         }
@@ -106,7 +110,7 @@ public:
 
     void updatePose(const String& currentName, const Pose& updatedPose) {
         const int index = requireIndex(currentName);
-        SnapshotCodec::validatePose(updatedPose);
+        poseValidator.validatePose(updatedPose);
         const int duplicate = findIndex(updatedPose.getName());
         if (duplicate >= 0 && duplicate != index) {
             throw std::invalid_argument("PoseService: updated name is already used");
@@ -119,7 +123,7 @@ public:
         const int index = requireIndex(name);
         Pose updated = poses[index];
         updated.addServoPosition(channel, channelName, angle);
-        SnapshotCodec::validatePose(updated);
+        poseValidator.validatePose(updated);
         poses[index] = updated;
     }
 
@@ -127,7 +131,7 @@ public:
         const int index = requireIndex(name);
         Pose updated = poses[index];
         updated.updateServoPosition(channel, angle);
-        SnapshotCodec::validatePose(updated);
+        poseValidator.validatePose(updated);
         poses[index] = updated;
     }
 
@@ -135,7 +139,7 @@ public:
         const int index = requireIndex(poseName);
         Pose updated = poses[index];
         updated.updateExpression(expression);
-        SnapshotCodec::validatePose(updated);
+        poseValidator.validatePose(updated);
         poses[index] = updated;
     }
 

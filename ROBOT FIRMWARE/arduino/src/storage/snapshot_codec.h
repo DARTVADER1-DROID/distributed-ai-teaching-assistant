@@ -5,12 +5,12 @@
 #include <stdexcept>
 #include <cstring>
 #include <limits>
-#include "../models/pose.h"
+#include "../models/pose_validator.h"
 
 // Owns the stable versioned binary representation of a pose collection.
 class SnapshotCodec {
 public:
-    static constexpr uint16_t MAX_POSES = 14;
+    static constexpr uint16_t MAX_POSES = PoseLimits::MAX_POSES;
     static constexpr size_t MAX_RECORD_SIZE =
         1 + Pose::MAX_NAME_LENGTH +
         1 + Pose::MAX_EXPRESSION_LENGTH +
@@ -165,47 +165,11 @@ private:
     }
 
 
-public:
-    static void validatePose(const Pose& pose) {
-        validateText(pose.getName(), Pose::MAX_NAME_LENGTH, false,
-                     "SnapshotCodec: invalid pose name");
-        validateText(pose.getExpression(), Pose::MAX_EXPRESSION_LENGTH, true,
-                     "SnapshotCodec: invalid pose expression");
-
-        for (uint8_t i = 0; i < Pose::SERVO_COUNT; ++i) {
-            validateText(pose.getServoPosition(i).getChannelName(),
-                         ServoPosition::MAX_CHANNEL_NAME_LENGTH, false,
-                         "SnapshotCodec: invalid servo channel name");
-        }
-    }
-
-    static void requireCapacity(size_t requestedCount) {
-        if (requestedCount > MAX_POSES) {
-            const String message = String("SnapshotCodec: maximum of ") +
-                String(MAX_POSES) + " poses reached";
-            throw std::length_error(message.c_str());
-        }
-    }
-
-    static void validateCollection(const std::vector<Pose>& collection) {
-        requireCapacity(collection.size());
-        for (size_t i = 0; i < collection.size(); ++i) {
-            validatePose(collection[i]);
-            for (size_t j = i + 1; j < collection.size(); ++j) {
-                if (collection[i].getName() == collection[j].getName()) {
-                    throw std::invalid_argument(
-                        "SnapshotCodec: duplicate pose names in snapshot"
-                    );
-                }
-            }
-        }
-    }
-
-
 private:
     static std::vector<uint8_t> serializeSnapshot(
         const std::vector<Pose>& collection, uint32_t generation) {
-        validateCollection(collection);
+        const DefaultPoseValidator validator;
+        validator.validateCollection(collection);
 
         std::vector<uint8_t> payload;
         payload.reserve(collection.size() * MAX_RECORD_SIZE);
@@ -308,18 +272,14 @@ private:
                 pose.addServoPosition(channel, channelName, angle);
             }
 
-            validatePose(pose);
-            for (const Pose& existing : temporary) {
-                if (existing.getName() == pose.getName()) {
-                    throw std::runtime_error("SnapshotCodec: duplicate pose in NVS snapshot");
-                }
-            }
             temporary.push_back(pose);
         }
 
         if (reader.position() != payloadEnd) {
             throw std::runtime_error("SnapshotCodec: unexpected snapshot payload length");
         }
+        const DefaultPoseValidator validator;
+        validator.validateCollection(temporary);
         decoded.swap(temporary);
     }
 

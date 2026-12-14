@@ -9,7 +9,7 @@ ROBOT FIRMWARE/
 ├── arduino/
 │   ├── arduino.ino
 │   └── src/
-│       ├── models/       # Hardware-independent robot data
+│       ├── models/       # Hardware-independent robot data and validation
 │       ├── service/      # In-memory pose collection and CRUD
 │       ├── storage/      # NVS persistence and snapshot codec
 │       └── drivers/      # LCD and PCA9685 hardware drivers
@@ -95,9 +95,10 @@ arduino-cli monitor -p COM5 -c baudrate=115200
 ## Design rules
 
 - `Pose` stores data only: a name, eight servo targets, and one opaque expression string.
-- `PoseService` owns only the in-memory pose collection, CRUD, capacity, and duplicate-name rules.
+- `PoseService` owns only the in-memory pose collection and CRUD. It receives an `IPoseValidator` through constructor injection and has no storage or hardware dependency.
+- `IPoseValidator` is the validation contract; `DefaultPoseValidator` owns the current pose and collection constraints. `PoseLimits` is the shared source of the 14-pose capacity.
 - `PoseStorage` owns the Preferences/NVS lifecycle, snapshot writes, read-back verification, loading, clearing, and version-3 migration.
-- `SnapshotCodec` owns the version-4 binary format, validation, CRC32, and encode/decode operations. It has no NVS dependency.
+- `SnapshotCodec` owns the version-4 binary format, CRC32, and encode/decode operations. It delegates domain validation to `DefaultPoseValidator` and has no NVS dependency.
 - Storage loads into a temporary collection; the application replaces the service collection only after the complete load succeeds.
 - `Face` owns LCD interpretation. A newline separates the two LCD rows; extra rows are ignored.
 - `ServoMotor` converts angles to PCA9685 PWM pulses. The application initializes I2C and the PCA9685.
@@ -108,7 +109,7 @@ arduino-cli monitor -p COM5 -c baudrate=115200
 
 ## Pose and storage limits
 
-- The in-memory and persisted collection is limited to **14 poses** (`PoseService::MAX_POSES`).
+- The in-memory and persisted collection is limited to **14 poses** (`PoseLimits::MAX_POSES`, also exposed as `PoseService::MAX_POSES`).
 - Pose names: 1–47 bytes after trimming leading and trailing whitespace.
 - Pose expressions: 0–63 bytes. The model stores the expression as one opaque string; the 16x2 `Face` driver displays at most 16 columns on each of its first two rows.
 - Servo channel names: 1–23 bytes after trimming leading and trailing whitespace.

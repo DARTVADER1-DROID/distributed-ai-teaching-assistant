@@ -5,6 +5,7 @@
 #include <vector>
 #include <stdexcept>
 #include <cstring>
+#include "../models/pose_validator.h"
 #include "snapshot_codec.h"
 
 // Owns NVS access, snapshot persistence, verification, and v3 migration.
@@ -67,7 +68,8 @@ private:
             pose.addServoPosition(channel, String(record.servoNames[channel]),
                                   record.angles[channel]);
         }
-        SnapshotCodec::validatePose(pose);
+        const DefaultPoseValidator validator;
+        validator.validatePose(pose);
         return pose;
     }
 
@@ -203,7 +205,8 @@ public:
 
     void save(const std::vector<Pose>& poses) {
         requireOpen();
-        SnapshotCodec::validateCollection(poses);
+        const DefaultPoseValidator validator;
+        validator.validateCollection(poses);
         const uint32_t nextGeneration = currentGeneration() + 1U;
         writeSnapshot(poses, nextGeneration);
     }

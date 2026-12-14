@@ -22,7 +22,8 @@ constexpr size_t SERIAL_COMMAND_CAPACITY = 64;
 Adafruit_PWMServoDriver pca9685(PCA9685_ADDRESS);
 ServoMotor servoMotor(pca9685);
 Face face(FACE_I2C_ADDRESS);
-PoseService poseService;
+DefaultPoseValidator poseValidator;
+PoseService poseService(poseValidator);
 PoseStorage poseStorage;
 
 char serialCommandBuffer[SERIAL_COMMAND_CAPACITY];
