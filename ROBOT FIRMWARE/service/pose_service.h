@@ -134,7 +134,7 @@ private:
             );
         }
 
-        Pose pose(String(record.name));
+        Pose pose{String(record.name)};
         pose.updateExpression(String(record.expression));
 
         for (uint8_t channel = 0; channel < Pose::SERVO_COUNT; ++channel) {
