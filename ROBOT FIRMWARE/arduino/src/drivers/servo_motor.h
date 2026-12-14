@@ -68,7 +68,9 @@ public:
         const uint16_t pwmTicks = static_cast<uint16_t>(
             (scaledTicks + 500000UL) / 1000000UL
         );
-        controller.setPWM(channel, 0, pwmTicks);
+        if (controller.setPWM(channel, 0, pwmTicks) != 0) {
+            throw std::runtime_error("ServoMotor: PCA9685 PWM write failed");
+        }
     }
 
     void resetAngle(uint8_t channel) {
