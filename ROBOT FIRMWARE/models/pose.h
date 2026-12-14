@@ -1,6 +1,8 @@
 #pragma once
 
 #include <Arduino.h>
+#include <math.h>
+#include <stdexcept>
 
 class Pose {
 public:
@@ -12,6 +14,12 @@ private:
     float servoAngles[SERVO_COUNT];
     String faceExpression;
 
+    static void validateChannel(uint8_t channel) {
+        if (channel >= SERVO_COUNT) {
+            throw std::out_of_range("Pose: servo channel must be between 0 and 7");
+        }
+    }
+
 public:
     Pose() : name(""), faceExpression("IDLE") {
         for (uint8_t channel = 0; channel < SERVO_COUNT; ++channel) {
@@ -19,28 +27,45 @@ public:
         }
     }
 
+    explicit Pose(const String& poseName) : Pose() {
+        setName(poseName);
+    }
+
     void setName(const String& poseName) {
-        name = poseName;
+        String candidate = poseName;
+        candidate.trim();
+
+        if (candidate.isEmpty()) {
+            throw std::invalid_argument("Pose: name cannot be empty");
+        }
+
+        name = candidate;
     }
 
     const String& getName() const {
         return name;
     }
 
-    bool setServoAngle(uint8_t channel, float angle) {
-        if (channel >= SERVO_COUNT) {
-            return false;
+    bool hasName() const {
+        return !name.isEmpty();
+    }
+
+    void setServoAngle(uint8_t channel, float angle) {
+        validateChannel(channel);
+
+        if (!isfinite(angle)) {
+            throw std::invalid_argument("Pose: servo angle must be a finite number");
         }
 
-        servoAngles[channel] = constrain(angle, 0.0f, 180.0f);
-        return true;
+        if (angle < 0.0f || angle > 180.0f) {
+            throw std::out_of_range("Pose: servo angle must be between 0 and 180 degrees");
+        }
+
+        servoAngles[channel] = angle;
     }
 
     float getServoAngle(uint8_t channel) const {
-        if (channel >= SERVO_COUNT) {
-            return DEFAULT_SERVO_ANGLE;
-        }
-
+        validateChannel(channel);
         return servoAngles[channel];
     }
 
@@ -49,7 +74,14 @@ public:
     }
 
     void setFaceExpression(const String& expression) {
-        faceExpression = expression;
+        String candidate = expression;
+        candidate.trim();
+
+        if (candidate.isEmpty()) {
+            throw std::invalid_argument("Pose: face expression cannot be empty");
+        }
+
+        faceExpression = candidate;
     }
 
     const String& getFaceExpression() const {
