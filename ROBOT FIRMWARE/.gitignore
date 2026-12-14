@@ -1,5 +1,11 @@
-build/
-sdkconfig
-sdkconfig.old
-dependencies.lock
-managed_components/
+# Arduino build artifacts
+arduino/build/
+arduino/*.elf
+arduino/*.hex
+arduino/*.bin
+arduino/*.map
+arduino/*.eep
+arduino/*.lss
+arduino/*.sym
+arduino/*.ino.*.cpp
+*.DS_Store
