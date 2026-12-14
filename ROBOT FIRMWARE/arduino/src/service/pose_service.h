@@ -4,7 +4,7 @@
 #include <vector>
 #include <stdexcept>
 #include <cstring>
-#include "snapshot_codec.h"
+#include "../storage/snapshot_codec.h"
 
 // Owns the in-memory pose collection and its CRUD rules. No hardware or storage.
 class PoseService {
