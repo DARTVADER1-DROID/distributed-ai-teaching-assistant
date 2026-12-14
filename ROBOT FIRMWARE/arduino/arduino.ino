@@ -208,6 +208,10 @@ void setup() {
         poseService.loadFromNVS();
         poseStorageReady = true;
 
+        if (poseService.wasLegacyMigrationPerformed()) {
+            Serial.println(F("[OK] LEGACY_POSE_STORAGE_MIGRATED_TO_V4"));
+        }
+
         Serial.print(F("[OK] POSES_LOADED "));
         Serial.println(poseService.getPoseCount());
     } catch (const std::exception& error) {
