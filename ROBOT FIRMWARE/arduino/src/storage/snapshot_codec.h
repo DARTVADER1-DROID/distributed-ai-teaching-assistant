@@ -165,6 +165,7 @@ private:
     }
 
 
+public:
     static void validatePose(const Pose& pose) {
         validateText(pose.getName(), Pose::MAX_NAME_LENGTH, false,
                      "SnapshotCodec: invalid pose name");
@@ -201,6 +202,7 @@ private:
     }
 
 
+private:
     static std::vector<uint8_t> serializeSnapshot(
         const std::vector<Pose>& collection, uint32_t generation) {
         validateUniqueNames(collection);
