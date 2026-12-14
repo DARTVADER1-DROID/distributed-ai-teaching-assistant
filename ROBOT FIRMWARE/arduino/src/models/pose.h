@@ -8,6 +8,7 @@
 class ServoPosition {
 public:
     static constexpr uint8_t CHANNEL_COUNT = 8;
+    static constexpr size_t MAX_CHANNEL_NAME_LENGTH = 23;
     static constexpr float MIN_ANGLE = 0.0f;
     static constexpr float MAX_ANGLE = 180.0f;
 
@@ -21,6 +22,9 @@ private:
         candidate.trim();
         if (candidate.isEmpty()) {
             throw std::invalid_argument("ServoPosition: channel name cannot be empty");
+        }
+        if (candidate.length() > MAX_CHANNEL_NAME_LENGTH) {
+            throw std::length_error("ServoPosition: channel name must not exceed 23 bytes");
         }
         return candidate;
     }
@@ -63,6 +67,8 @@ public:
 class Pose {
 public:
     static constexpr uint8_t SERVO_COUNT = ServoPosition::CHANNEL_COUNT;
+    static constexpr size_t MAX_NAME_LENGTH = 47;
+    static constexpr size_t MAX_EXPRESSION_LENGTH = 63;
     static constexpr float DEFAULT_SERVO_ANGLE = 90.0f;
 
 private:
@@ -75,6 +81,9 @@ private:
         candidate.trim();
         if (candidate.isEmpty()) {
             throw std::invalid_argument("Pose: name cannot be empty");
+        }
+        if (candidate.length() > MAX_NAME_LENGTH) {
+            throw std::length_error("Pose: name must not exceed 47 bytes");
         }
         return candidate;
     }
@@ -128,7 +137,12 @@ public:
     }
 
     // One opaque expression value. Display-specific interpretation is external.
-    void updateExpression(const String& value) { expression = value; }
+    void updateExpression(const String& value) {
+        if (value.length() > MAX_EXPRESSION_LENGTH) {
+            throw std::length_error("Pose: expression must not exceed 63 bytes");
+        }
+        expression = value;
+    }
     void setExpression(const String& value) { updateExpression(value); }
     const String& getExpression() const { return expression; }
 };
