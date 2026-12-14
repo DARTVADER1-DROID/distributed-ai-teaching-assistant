@@ -4,6 +4,22 @@
 #include <math.h>
 #include <stdexcept>
 
+// Stored servo configuration for a pose.
+// This is pose data only; ServoMotor remains responsible for PCA9685 PWM.
+struct ServoPosition {
+    uint8_t channel;
+    String channelName;
+    float angle;
+
+    ServoPosition()
+        : channel(0), channelName(""), angle(90.0f) {
+    }
+
+    ServoPosition(uint8_t servoChannel, const String& name, float servoAngle)
+        : channel(servoChannel), channelName(name), angle(servoAngle) {
+    }
+};
+
 class Pose {
 public:
     static constexpr uint8_t SERVO_COUNT = 8;
@@ -11,19 +27,39 @@ public:
 
 private:
     String name;
-    float servoAngles[SERVO_COUNT];
-    String faceExpression;
+    ServoPosition servoPositions[SERVO_COUNT];
+    String expression;
 
     static void validateChannel(uint8_t channel) {
         if (channel >= SERVO_COUNT) {
-            throw std::out_of_range("Pose: servo channel must be between 0 and 7");
+            throw std::out_of_range(
+                "Pose: servo channel must be between 0 and 7"
+            );
+        }
+    }
+
+    static void validateAngle(float angle) {
+        if (!isfinite(angle)) {
+            throw std::invalid_argument(
+                "Pose: servo angle must be a finite number"
+            );
+        }
+
+        if (angle < 0.0f || angle > 180.0f) {
+            throw std::out_of_range(
+                "Pose: servo angle must be between 0 and 180 degrees"
+            );
         }
     }
 
 public:
-    Pose() : name(""), faceExpression("IDLE") {
+    Pose() : name(""), expression("IDLE") {
         for (uint8_t channel = 0; channel < SERVO_COUNT; ++channel) {
-            servoAngles[channel] = DEFAULT_SERVO_ANGLE;
+            servoPositions[channel] = ServoPosition(
+                channel,
+                String("SERVO_") + String(channel),
+                DEFAULT_SERVO_ANGLE
+            );
         }
     }
 
@@ -31,6 +67,7 @@ public:
         setName(poseName);
     }
 
+    // Set or replace the pose name.
     void setName(const String& poseName) {
         String candidate = poseName;
         candidate.trim();
@@ -50,41 +87,82 @@ public:
         return !name.isEmpty();
     }
 
-    void setServoAngle(uint8_t channel, float angle) {
+    // Add/configure a servo position in this pose.
+    // Channel names are descriptive labels such as HEAD or LEFT_ARM.
+    void addServoPosition(
+        uint8_t channel,
+        const String& channelName,
+        float angle
+    ) {
         validateChannel(channel);
+        validateAngle(angle);
 
-        if (!isfinite(angle)) {
-            throw std::invalid_argument("Pose: servo angle must be a finite number");
+        String candidate = channelName;
+        candidate.trim();
+
+        if (candidate.isEmpty()) {
+            throw std::invalid_argument(
+                "Pose: servo channel name cannot be empty"
+            );
         }
 
-        if (angle < 0.0f || angle > 180.0f) {
-            throw std::out_of_range("Pose: servo angle must be between 0 and 180 degrees");
-        }
+        servoPositions[channel] = ServoPosition(
+            channel,
+            candidate,
+            angle
+        );
+    }
 
-        servoAngles[channel] = angle;
+    // Update the angle of an already configured servo channel.
+    void updateServoPosition(uint8_t channel, float angle) {
+        validateChannel(channel);
+        validateAngle(angle);
+        servoPositions[channel].angle = angle;
+    }
+
+    // Compatibility alias for callers using the earlier method name.
+    void setServoAngle(uint8_t channel, float angle) {
+        updateServoPosition(channel, angle);
     }
 
     float getServoAngle(uint8_t channel) const {
         validateChannel(channel);
-        return servoAngles[channel];
+        return servoPositions[channel].angle;
     }
 
-    const float* getServoAngles() const {
-        return servoAngles;
+    const ServoPosition& getServoPosition(uint8_t channel) const {
+        validateChannel(channel);
+        return servoPositions[channel];
     }
 
-    void setFaceExpression(const String& expression) {
-        String candidate = expression;
+    const ServoPosition* getServoPositions() const {
+        return servoPositions;
+    }
+
+    // Store the expression identifier. PoseService will interpret it
+    // and pass the corresponding LCD content to the Face hardware class.
+    void updateExpression(const String& faceExpression) {
+        String candidate = faceExpression;
         candidate.trim();
 
         if (candidate.isEmpty()) {
-            throw std::invalid_argument("Pose: face expression cannot be empty");
+            throw std::invalid_argument(
+                "Pose: face expression cannot be empty"
+            );
         }
 
-        faceExpression = candidate;
+        expression = candidate;
+    }
+
+    void setFaceExpression(const String& faceExpression) {
+        updateExpression(faceExpression);
+    }
+
+    const String& getExpression() const {
+        return expression;
     }
 
     const String& getFaceExpression() const {
-        return faceExpression;
+        return expression;
     }
 };
