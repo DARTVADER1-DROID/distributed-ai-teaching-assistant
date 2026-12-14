@@ -1,52 +1,50 @@
-# Robot Firmware (ESP32 DevKit V1)
+# Robot Firmware — Arduino / ESP32
 
-ESP-IDF C project for the ESP32-WROOM-32 / ESP32 DevKit V1. The initial firmware configures an external PCA9685 over I2C and commands channels 0-7 to a conservative 90-degree midpoint.
+Arduino-based C++ firmware for the ESP32 DevKit V1 (ESP32-WROOM-32).
+
+## Project layout
+
+- `arduino/arduino.ino` — Arduino sketch entry point.
+- `models/` — robot data models (for example, `Pose`).
+- `README.md` — setup and build instructions.
 
 ## Requirements
 
-- ESP-IDF 5.2 or later (uses the I2C master bus API)
-- ESP32 DevKit V1 / ESP32-WROOM-32
-- PCA9685 module at I2C address 0x40
-- Eight MG90S servos (servo power supplied separately)
+- Arduino IDE 2.x or Arduino CLI
+- ESP32 board support package by Espressif Systems
+- Board: **ESP32 Dev Module** (for ESP32-WROOM-32 DevKit V1)
+- Upload speed: 115200 (adjust if your USB-to-UART adapter is stable at a higher rate)
 
-## Wiring
+## Arduino IDE setup
 
-| ESP32 | PCA9685 |
-|---|---|
-| GPIO21 | SDA |
-| GPIO22 | SCL |
-| 3V3 | VCC (logic) |
-| GND | GND |
-| External regulated 6V | V+ (servo rail) |
+1. Install Arduino IDE 2.x.
+2. In Boards Manager, install **esp32 by Espressif Systems**.
+3. Open `arduino/arduino.ino`.
+4. Select **ESP32 Dev Module** and the COM port for your board.
+5. Build with **Sketch → Verify**, then upload.
 
-Connect the external servo supply ground to ESP32/PCA9685 ground. Do not power the servos from the ESP32. Ensure I2C pull-ups go to 3.3V, not 5V. PCA9685 OE should be held HIGH during wiring and initial power-up; the current starter firmware does not drive OE.
+The sketch is intentionally a minimal startup scaffold. Hardware drivers and robot services will be added as separate modules.
 
-## Build and flash (Windows PowerShell)
+## Arduino CLI (Windows PowerShell)
 
-Open an ESP-IDF 5.2+ PowerShell environment, then:
+After installing Arduino CLI and the Espressif ESP32 core:
 
 ```powershell
-cd "ROBOT FIRMWARE"
-idf.py set-target esp32
-idf.py build
-idf.py -p COM5 flash monitor
+arduino-cli core update-index
+arduino-cli core install esp32:esp32
+arduino-cli board list
+arduino-cli compile --fqbn esp32:esp32:esp32 arduino
+arduino-cli upload -p COM5 --fqbn esp32:esp32:esp32 arduino
+arduino-cli monitor -p COM5 -c baudrate=115200
 ```
 
-Replace COM5 with the serial port assigned to your board. On Linux/macOS, use the appropriate device path, such as /dev/ttyUSB0 or /dev/ttyACM0.
+Replace `COM5` with the port shown by `arduino-cli board list`.
 
-## Current implementation
+## Existing hardware plan
 
-- ESP-IDF CMake project.
-- ESP32 I2C master on GPIO21/GPIO22.
-- PCA9685 initialization at 0x40.
-- 50 Hz PWM configuration.
-- Eight servo channels (0-7) initialized to 90 degrees.
+- ESP32 DevKit V1
+- PCA9685 servo PWM controller over I2C (planned)
+- Eight MG90S servos with a separate regulated 6 V servo supply (planned)
+- Face-mounted SPI TFT display (planned)
 
-## Safety and calibration
-
-- Disconnect servo horns/linkages for the first test.
-- Use a regulated 6V supply sized for the servos; never connect 6V to PCA9685 VCC or ESP32 3V3.
-- Verify your MG90S variant's safe pulse range before attaching mechanical loads. The 1000-2000 us mapping is an initial calibration range, not a guaranteed 0-180 degree range.
-- Use a properly fused servo power distribution board and wiring rated for the stall current.
-- The PCA9685 is a signal generator, not a servo power supply.
-- The starter firmware has no current sensing, stall detection, motion interpolation, or emergency-stop implementation yet.
+Do not power servos from the ESP32 3.3 V pin. Connect logic and servo grounds together, use a properly rated external servo supply, and verify wiring and servo pulse limits before attaching mechanical loads.
