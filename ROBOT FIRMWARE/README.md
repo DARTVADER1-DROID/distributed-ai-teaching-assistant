@@ -110,6 +110,8 @@ arduino-cli monitor -p COM5 -c baudrate=115200
 - Servo channels are numbered 0–7, with one target per channel. Angles must be finite and between 0° and 180°.
 - Text limits are measured in **bytes** (`String::length()`), not Unicode characters. Multi-byte UTF-8 text consumes multiple bytes.
 - The stored record remains version 3; the field widths are unchanged. The 14-pose ceiling is a conservative software limit for the expected default ESP32 NVS layout, not a runtime measurement of free NVS capacity. Custom partition tables or other NVS users can reduce available space.
+- The current `StoredPose` record is approximately 340 bytes on the ESP32 target, so 14 records use about 4,760 bytes of raw record data before NVS metadata and indexing overhead.
+- If an existing device reports more than 14 stored poses, the new firmware rejects the load and preserves the stored records; it does not erase or truncate them. Back up and reduce that data before deploying the lower limit.
 
 ## Startup and NVS behavior
 
