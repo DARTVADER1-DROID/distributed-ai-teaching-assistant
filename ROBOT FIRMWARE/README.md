@@ -101,6 +101,16 @@ arduino-cli monitor -p COM5 -c baudrate=115200
 - Pose edits change RAM only. Call `saveToNVS()` after a group of edits to persist them.
 - Call `beginStorage()` before NVS operations and `endStorage()` when storage access is finished.
 
+## Pose and storage limits
+
+- The in-memory and persisted collection is limited to **14 poses** (`PoseService::MAX_POSES`).
+- Pose names: 1–47 bytes after trimming leading and trailing whitespace.
+- Pose expressions: 0–63 bytes. The model stores the expression as one opaque string; the 16x2 `Face` driver displays at most 16 columns on each of its first two rows.
+- Servo channel names: 1–23 bytes after trimming leading and trailing whitespace.
+- Servo channels are numbered 0–7, with one target per channel. Angles must be finite and between 0° and 180°.
+- Text limits are measured in **bytes** (`String::length()`), not Unicode characters. Multi-byte UTF-8 text consumes multiple bytes.
+- The stored record remains version 3; the field widths are unchanged. The 14-pose ceiling is a conservative software limit for the expected default ESP32 NVS layout, not a runtime measurement of free NVS capacity. Custom partition tables or other NVS users can reduce available space.
+
 ## Startup and NVS behavior
 
 At startup the application initializes I2C, PCA9685, LCD, and then loads pose records from the `robotposes` NVS namespace. It does not erase data when loading fails. The serial interface still responds, but pose activation/listing reports that storage is not ready.
