@@ -69,7 +69,7 @@ Never power servos from the ESP32 3.3 V output. Join ESP32, PCA9685 logic, and s
 
 Install these Arduino libraries through Library Manager:
 
-- Adafruit PWM Servo Driver Library
+- Adafruit PWM Servo Driver Library (3.x; the driver checks the `setPWM()` status)
 - LiquidCrystal I2C (a compatible library exposing `LiquidCrystal_I2C`)
 
 The ESP32 Arduino core supplies `Preferences` for NVS storage.
