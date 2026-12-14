@@ -7,6 +7,7 @@
 #include <cstring>
 #include "../models/pose.h"
 
+// Owns the in-memory pose collection and its explicit NVS persistence.
 class PoseService {
 public:
     static constexpr uint16_t MAX_POSES = 64;
@@ -16,6 +17,7 @@ private:
     static constexpr size_t NAME_SIZE = 48;
     static constexpr size_t EXPRESSION_SIZE = 64;
     static constexpr size_t SERVO_NAME_SIZE = 24;
+    static constexpr char NVS_NAMESPACE[] = "robotposes";
 
     struct StoredPose {
         uint8_t version;
@@ -29,23 +31,27 @@ private:
     Preferences nvs;
     bool storageOpen = false;
 
-    int findIndex(const String& name) const {
+    static String normalizedName(const String& value) {
+        String name = value;
+        name.trim();
+        if (name.isEmpty()) {
+            throw std::invalid_argument("PoseService: pose name cannot be empty");
+        }
+        return name;
+    }
+
+    int findIndex(const String& normalized) const {
         for (size_t i = 0; i < poses.size(); ++i) {
-            if (poses[i].getName() == name) {
+            if (poses[i].getName() == normalized) {
                 return static_cast<int>(i);
             }
         }
         return -1;
     }
 
-    int requireIndex(const String& name) const {
-        String key = name;
-        key.trim();
-        if (key.isEmpty()) {
-            throw std::invalid_argument("PoseService: pose name is empty");
-        }
-
-        const int index = findIndex(key);
+    int requireIndex(const String& value) const {
+        const String name = normalizedName(value);
+        const int index = findIndex(name);
         if (index < 0) {
             throw std::out_of_range("PoseService: pose not found");
         }
@@ -58,17 +64,34 @@ private:
         }
     }
 
-    static void copyText(char* target, size_t size, const String& value) {
-        if (value.length() >= size) {
-            throw std::length_error(
-                "PoseService: text exceeds NVS storage capacity"
-            );
+    static void validateForStorage(const Pose& pose) {
+        if (!pose.hasName()) {
+            throw std::invalid_argument("PoseService: pose must have a name");
         }
-        memcpy(target, value.c_str(), value.length() + 1);
+        if (pose.getName().length() >= NAME_SIZE) {
+            throw std::length_error("PoseService: pose name exceeds 47 bytes");
+        }
+        if (pose.getExpression().length() >= EXPRESSION_SIZE) {
+            throw std::length_error("PoseService: expression exceeds 63 bytes");
+        }
+
+        for (uint8_t i = 0; i < Pose::SERVO_COUNT; ++i) {
+            if (pose.getServoPosition(i).getChannelName().length() >= SERVO_NAME_SIZE) {
+                throw std::length_error("PoseService: servo name exceeds 23 bytes");
+            }
+        }
     }
 
-    static bool validText(const char* value, size_t size) {
-        return memchr(value, '\0', size) != nullptr;
+    static void copyText(char* target, size_t capacity, const String& value) {
+        const size_t length = value.length();
+        if (length >= capacity) {
+            throw std::length_error("PoseService: text exceeds NVS field capacity");
+        }
+        memcpy(target, value.c_str(), length + 1);
+    }
+
+    static bool hasTerminator(const char* value, size_t capacity) {
+        return memchr(value, '\0', capacity) != nullptr;
     }
 
     static String storageKey(uint16_t index) {
@@ -76,12 +99,11 @@ private:
     }
 
     static StoredPose encode(const Pose& pose) {
+        validateForStorage(pose);
         StoredPose record{};
         record.version = STORAGE_VERSION;
-
         copyText(record.name, sizeof(record.name), pose.getName());
-        copyText(record.expression, sizeof(record.expression),
-                 pose.getExpression());
+        copyText(record.expression, sizeof(record.expression), pose.getExpression());
 
         for (uint8_t i = 0; i < Pose::SERVO_COUNT; ++i) {
             const ServoPosition& servo = pose.getServoPosition(i);
@@ -94,84 +116,104 @@ private:
 
     static Pose decode(const StoredPose& record) {
         if (record.version != STORAGE_VERSION ||
-            !validText(record.name, sizeof(record.name)) ||
+            !hasTerminator(record.name, sizeof(record.name)) ||
             record.name[0] == '\0' ||
-            !validText(record.expression, sizeof(record.expression))) {
+            !hasTerminator(record.expression, sizeof(record.expression))) {
             throw std::runtime_error("PoseService: invalid NVS pose record");
         }
 
-        Pose pose{String(record.name)};
+        Pose pose(String(record.name));
         pose.updateExpression(String(record.expression));
 
         for (uint8_t i = 0; i < Pose::SERVO_COUNT; ++i) {
-            if (!validText(record.servoNames[i], sizeof(record.servoNames[i])) ||
+            if (!hasTerminator(record.servoNames[i], sizeof(record.servoNames[i])) ||
                 record.servoNames[i][0] == '\0') {
                 throw std::runtime_error("PoseService: invalid NVS servo name");
             }
-            pose.addServoPosition(
-                i,
-                String(record.servoNames[i]),
-                record.angles[i]
-            );
+            pose.addServoPosition(i, String(record.servoNames[i]), record.angles[i]);
         }
+        validateForStorage(pose);
         return pose;
     }
 
+    void removeStoredPose(uint16_t index) {
+        const String key = storageKey(index);
+        if (nvs.isKey(key.c_str()) && !nvs.remove(key.c_str())) {
+            throw std::runtime_error("PoseService: failed to remove an NVS pose");
+        }
+    }
+
 public:
-    PoseService() = default;
+    PoseService() {
+        // Allocate once to avoid repeated vector growth and heap fragmentation.
+        poses.reserve(MAX_POSES);
+    }
+
+    PoseService(const PoseService&) = delete;
+    PoseService& operator=(const PoseService&) = delete;
 
     void beginStorage() {
-        if (!storageOpen) {
-            if (!nvs.begin("robotposes", false)) {
-                throw std::runtime_error("PoseService: cannot open NVS");
-            }
-            storageOpen = true;
+        if (storageOpen) {
+            return;
         }
+        if (!nvs.begin(NVS_NAMESPACE, false)) {
+            throw std::runtime_error("PoseService: cannot open NVS namespace");
+        }
+        storageOpen = true;
     }
 
     void endStorage() {
-        if (storageOpen) {
-            nvs.end();
-            storageOpen = false;
+        if (!storageOpen) {
+            return;
         }
+        nvs.end();
+        storageOpen = false;
     }
 
+    // Persist the current RAM snapshot. Call explicitly after a group of edits.
     void saveToNVS() {
         requireStorage();
-        if (poses.size() > MAX_POSES) {
-            throw std::length_error("PoseService: maximum of 64 poses exceeded");
+        const uint16_t oldCount = nvs.getUShort("count", 0);
+        if (oldCount > MAX_POSES) {
+            throw std::runtime_error("PoseService: invalid existing NVS pose count");
         }
 
-        const uint16_t oldCount = nvs.getUShort("count", 0);
+        // Encode everything before touching flash, so validation cannot leave a
+        // partially updated set of records.
+        std::vector<StoredPose> records;
+        records.reserve(poses.size());
+        for (const Pose& pose : poses) {
+            records.push_back(encode(pose));
+        }
 
-        for (uint16_t i = 0; i < poses.size(); ++i) {
-            const StoredPose record = encode(poses[i]);
+        for (uint16_t i = 0; i < records.size(); ++i) {
             const String key = storageKey(i);
-            if (nvs.putBytes(key.c_str(), &record, sizeof(record)) != sizeof(record)) {
+            if (nvs.putBytes(key.c_str(), &records[i], sizeof(StoredPose)) !=
+                sizeof(StoredPose)) {
                 throw std::runtime_error("PoseService: NVS write failed");
             }
         }
 
-        for (uint16_t i = poses.size(); i < oldCount && i < MAX_POSES; ++i) {
-            const String key = storageKey(i);
-            nvs.remove(key.c_str());
+        for (uint16_t i = static_cast<uint16_t>(records.size()); i < oldCount; ++i) {
+            removeStoredPose(i);
         }
 
-        if (nvs.putUShort("count", poses.size()) != sizeof(uint16_t)) {
+        if (nvs.putUShort("count", static_cast<uint16_t>(records.size())) !=
+            sizeof(uint16_t)) {
             throw std::runtime_error("PoseService: failed to save pose count");
         }
     }
 
+    // Loads into a temporary collection; current RAM state survives a bad record.
     void loadFromNVS() {
         requireStorage();
-
         const uint16_t count = nvs.getUShort("count", 0);
         if (count > MAX_POSES) {
             throw std::runtime_error("PoseService: invalid NVS pose count");
         }
 
         std::vector<Pose> loaded;
-        loaded.reserve(count);
+        loaded.reserve(MAX_POSES);
 
         for (uint16_t i = 0; i < count; ++i) {
             const String key = storageKey(i);
@@ -192,54 +234,39 @@ public:
             }
             loaded.push_back(pose);
         }
-
         poses.swap(loaded);
     }
 
     void clearNVS() {
         requireStorage();
-
         const uint16_t count = nvs.getUShort("count", 0);
         if (count > MAX_POSES) {
             throw std::runtime_error("PoseService: invalid NVS pose count");
         }
-
         for (uint16_t i = 0; i < count; ++i) {
-            const String key = storageKey(i);
-            nvs.remove(key.c_str());
+            removeStoredPose(i);
         }
-
         if (nvs.putUShort("count", 0) != sizeof(uint16_t)) {
             throw std::runtime_error("PoseService: failed to clear NVS index");
         }
     }
 
-    void createPose(const String& name) {
-        String validName = name;
-        validName.trim();
-
-        if (validName.isEmpty()) {
-            throw std::invalid_argument("PoseService: pose name is empty");
+    void createPose(const String& value) {
+        const String name = normalizedName(value);
+        if (name.length() >= NAME_SIZE) {
+            throw std::length_error("PoseService: pose name exceeds 47 bytes");
         }
-        if (validName.length() >= NAME_SIZE) {
-            throw std::length_error("PoseService: pose name exceeds 47 characters");
-        }
-        if (findIndex(validName) >= 0) {
+        if (findIndex(name) >= 0) {
             throw std::invalid_argument("PoseService: pose already exists");
         }
         if (poses.size() >= MAX_POSES) {
             throw std::length_error("PoseService: maximum of 64 poses reached");
         }
-        poses.emplace_back(validName);
+        poses.emplace_back(name);
     }
 
     void addPose(const Pose& pose) {
-        if (!pose.hasName()) {
-            throw std::invalid_argument("PoseService: pose must have a name");
-        }
-        if (pose.getName().length() >= NAME_SIZE) {
-            throw std::length_error("PoseService: pose name exceeds storage capacity");
-        }
+        validateForStorage(pose);
         if (findIndex(pose.getName()) >= 0) {
             throw std::invalid_argument("PoseService: pose already exists");
         }
@@ -262,10 +289,7 @@ public:
 
     void updatePose(const String& currentName, const Pose& updatedPose) {
         const int index = requireIndex(currentName);
-        if (!updatedPose.hasName()) {
-            throw std::invalid_argument("PoseService: updated pose must have a name");
-        }
-
+        validateForStorage(updatedPose);
         const int duplicate = findIndex(updatedPose.getName());
         if (duplicate >= 0 && duplicate != index) {
             throw std::invalid_argument("PoseService: updated name is already used");
@@ -273,12 +297,8 @@ public:
         poses[index] = updatedPose;
     }
 
-    void updateServoPosition(
-        const String& name,
-        uint8_t channel,
-        const String& channelName,
-        float angle
-    ) {
+    void updateServoPosition(const String& name, uint8_t channel,
+                             const String& channelName, float angle) {
         poses[requireIndex(name)].addServoPosition(channel, channelName, angle);
     }
 
@@ -286,7 +306,7 @@ public:
         poses[requireIndex(name)].updateServoPosition(channel, angle);
     }
 
-    // Store one opaque expression value; display interpretation belongs to Face.
+    // The expression remains opaque; display interpretation belongs to the caller.
     void updateExpression(const String& poseName, const String& expression) {
         poses[requireIndex(poseName)].updateExpression(expression);
     }
@@ -295,13 +315,8 @@ public:
         poses.erase(poses.begin() + requireIndex(name));
     }
 
-    bool poseExists(const String& name) const {
-        String key = name;
-        key.trim();
-        if (key.isEmpty()) {
-            throw std::invalid_argument("PoseService: pose name is empty");
-        }
-        return findIndex(key) >= 0;
+    bool poseExists(const String& value) const {
+        return findIndex(normalizedName(value)) >= 0;
     }
 
     size_t getPoseCount() const { return poses.size(); }
