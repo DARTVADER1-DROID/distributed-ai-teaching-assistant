@@ -5,10 +5,10 @@
 #include <stdexcept>
 #include <string.h>
 
-#include <models/pose.h>
-#include <service/pose_service.h>
-#include <drivers/face.h>
-#include <drivers/servo_motor.h>
+#include "src/models/pose.h"
+#include "src/service/pose_service.h"
+#include "src/drivers/face.h"
+#include "src/drivers/servo_motor.h"
 
 namespace {
 constexpr uint8_t I2C_SDA_PIN = 21;
