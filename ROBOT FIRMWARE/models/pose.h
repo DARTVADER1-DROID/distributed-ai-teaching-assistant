@@ -74,13 +74,11 @@ class Pose {
 public:
     static constexpr uint8_t SERVO_COUNT = 8;
     static constexpr float DEFAULT_SERVO_ANGLE = 90.0f;
-    static constexpr uint8_t LCD_LINE_LENGTH = 16;
 
 private:
     String name;
     ServoPosition servoPositions[SERVO_COUNT];
-    String expressionLine1;
-    String expressionLine2;
+    String expression;
 
     static String validateName(const String& value) {
         String candidate = value;
@@ -99,18 +97,8 @@ private:
         }
     }
 
-    static String validateExpressionLine(const String& value) {
-        if (value.length() > LCD_LINE_LENGTH) {
-            throw std::length_error(
-                "Pose: LCD expression line cannot exceed 16 characters"
-            );
-        }
-        // Do not trim: leading and trailing spaces are useful for LCD alignment.
-        return value;
-    }
-
 public:
-    Pose() : name(""), expressionLine1(""), expressionLine2("") {
+    Pose() : name(""), expression("") {
         for (uint8_t channel = 0; channel < SERVO_COUNT; ++channel) {
             servoPositions[channel] = ServoPosition(
                 channel,
@@ -163,16 +151,8 @@ public:
         return servoPositions;
     }
 
-    // Store the actual two-line text that should appear on the 16x2 LCD.
-    void updateExpression(const String& firstLine, const String& secondLine) {
-        expressionLine1 = validateExpressionLine(firstLine);
-        expressionLine2 = validateExpressionLine(secondLine);
-    }
-
-    void setExpression(const String& firstLine, const String& secondLine) {
-        updateExpression(firstLine, secondLine);
-    }
-
-    const String& getExpressionLine1() const { return expressionLine1; }
-    const String& getExpressionLine2() const { return expressionLine2; }
+    // Store one display-agnostic expression value. The display handles its meaning.
+    void updateExpression(const String& value) { expression = value; }
+    void setExpression(const String& value) { updateExpression(value); }
+    const String& getExpression() const { return expression; }
 };
