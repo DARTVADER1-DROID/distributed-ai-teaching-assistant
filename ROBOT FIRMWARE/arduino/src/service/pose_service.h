@@ -115,6 +115,7 @@ private:
     std::vector<Pose> poses;
     Preferences nvs;
     bool storageOpen = false;
+    bool legacyMigrationPerformed = false;
 
     static void appendU8(std::vector<uint8_t>& output, uint8_t value) {
         output.push_back(value);
@@ -502,12 +503,14 @@ public:
     // Loads into a temporary collection; current RAM state survives a bad snapshot.
     void loadFromNVS() {
         requireStorage();
+        legacyMigrationPerformed = false;
 
         if (!nvs.isKey("snapshot")) {
             if (hasLegacyStorage()) {
-                throw std::runtime_error(
-                    "PoseService: version-3 data detected; call migrateLegacyStorage() first"
-                );
+                // Upgrade old per-record storage automatically on first boot.
+                // The migration verifies the snapshot and retains legacy keys.
+                migrateLegacyStorage();
+                return;
             }
             poses.clear();
             return;
@@ -584,6 +587,7 @@ public:
 
         writeSnapshot(migrated, 1);
         poses.swap(migrated);
+        legacyMigrationPerformed = true;
     }
 
     // Replacing the snapshot with a valid empty snapshot is the atomic clear.
@@ -693,5 +697,6 @@ public:
 
     size_t getPoseCount() const { return poses.size(); }
     bool isEmpty() const { return poses.empty(); }
+    bool wasLegacyMigrationPerformed() const { return legacyMigrationPerformed; }
     void deleteAllPoses() { poses.clear(); }
 };
