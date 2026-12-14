@@ -109,18 +109,36 @@ arduino-cli monitor -p COM5 -c baudrate=115200
 - Servo channel names: 1–23 bytes after trimming leading and trailing whitespace.
 - Servo channels are numbered 0–7, with one target per channel. Angles must be finite and between 0° and 180°.
 - Text limits are measured in **bytes** (`String::length()`), not Unicode characters. Multi-byte UTF-8 text consumes multiple bytes.
-- The stored record remains version 3; the field widths are unchanged. The 14-pose ceiling is a conservative software limit for the expected default ESP32 NVS layout, not a runtime measurement of free NVS capacity. Custom partition tables or other NVS users can reduce available space.
-- The current `StoredPose` record is approximately 340 bytes on the ESP32 target, so 14 records use about 4,760 bytes of raw record data before NVS metadata and indexing overhead.
-- If an existing device reports more than 14 stored poses, the new firmware rejects the load and preserves the stored records; it does not erase or truncate them. Back up and reduce that data before deploying the lower limit.
+- Snapshot format version 4 uses an explicit byte layout: magic, format version, generation, pose count, payload length, pose data, and CRC32. Servo angles are stored as their IEEE-754 binary32 bit patterns; C++ structure padding is not persisted.
+- The maximum encoded snapshot is approximately 4.7 KB for 14 maximum-sized poses. Actual NVS capacity depends on the partition layout, fragmentation, and other NVS users. NVS needs enough free space to update a key while retaining the previous value during the update; verify capacity on the target partition before deployment.
 
 ## Startup and NVS behavior
 
-At startup the application initializes I2C, PCA9685, LCD, and then loads pose records from the `robotposes` NVS namespace. It does not erase data when loading fails. The serial interface still responds, but pose activation/listing reports that storage is not ready.
+At startup the application initializes I2C, PCA9685, LCD, and then loads pose data from the `robotposes` NVS namespace. It does not erase data when loading fails. The serial interface still responds, but pose activation/listing reports that storage is not ready.
 
-The pose record format is version 3. Older stored records are not migrated automatically. Back up any data you need before clearing or replacing the `robotposes` namespace. Do not erase NVS automatically during startup.
+### Snapshot persistence
 
-Pose records are validated and encoded before flash writes begin. The record set is not yet a fully transactional, power-loss-safe snapshot; avoid removing power while `saveToNVS()` is running.
+All current poses are serialized into one `snapshot` blob. `saveToNVS()` validates the complete collection before writing, updates the single NVS key, reads it back, compares the bytes, and validates the decoded snapshot and CRC32 before reporting success.
+
+ESP-IDF NVS is designed to protect individual key updates against sudden power loss: after an interrupted update, the previous value or the new value should remain available. This is not a guarantee against out-of-spec power conditions, flash damage, or a full/fragmented NVS partition. Do not remove power during writes, and test the actual partition and power supply.
+
+`loadFromNVS()` validates the entire snapshot and decodes into a temporary collection. It replaces the in-memory collection only after every field, length, angle, duplicate name, version, and checksum has passed validation. A corrupt or unsupported snapshot is not silently erased.
+
+`clearNVS()` writes and verifies a valid empty snapshot instead of deleting multiple keys. `deleteAllPoses()` only clears RAM; call `clearNVS()` when the persisted snapshot must also become empty.
+
+### Migrating existing version-3 devices
+
+The previous firmware stored separate `p0`–`p63` records and a `count` key. The new firmware does not reinterpret those records as version 4 and does not delete them automatically.
+
+For a device that already contains version-3 data:
+
+1. Back up the device's NVS contents if the poses are important.
+2. Temporarily call `poseService.migrateLegacyStorage()` after `beginStorage()` and instead of `loadFromNVS()` for the first migration boot.
+3. The migration validates every legacy record, writes and verifies the new snapshot, and keeps all old version-3 keys as a recovery backup.
+4. After migration succeeds, restore the normal `loadFromNVS()` startup call and upload the regular firmware.
+
+If migration reports more than 14 legacy poses, malformed records, duplicate names, or orphaned records, it stops without deleting the old data. Resolve or back up those records before proceeding. Do not erase the whole NVS partition to work around a migration error.
 
 ## Current scope
 
-The serial command loop is non-blocking and only applies complete stored poses. Motion interpolation, smooth servo transitions, serial command authentication, remote pose creation, and hardware-level integration tests have not yet been added.
+The serial command loop is non-blocking while receiving bytes and only applies complete stored poses. Pose application itself is synchronous. Motion interpolation, smooth servo transitions, serial command authentication, remote pose creation, and hardware-level integration tests have not yet been added.
