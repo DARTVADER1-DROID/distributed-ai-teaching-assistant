@@ -372,7 +372,7 @@ private:
         decoded.swap(temporary);
     }
 
-    bool hasLegacyStorage() const {
+    bool hasLegacyStorage() {
         if (nvs.isKey("count")) {
             return true;
         }
