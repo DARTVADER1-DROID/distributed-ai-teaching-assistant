@@ -34,7 +34,6 @@ jobs:
         run: |
           arduino-cli lib update-index
           arduino-cli lib install "Adafruit PWM Servo Driver Library"
-          arduino-cli lib install "LiquidCrystal I2C"
 
       - name: Compile ESP32 firmware with C++ exceptions
         run: |

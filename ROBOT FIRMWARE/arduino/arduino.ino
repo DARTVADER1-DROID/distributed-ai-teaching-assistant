@@ -221,8 +221,13 @@ void setup() {
         Serial.println(F("[ERR] PCA9685_INITIALIZATION_FAILED"));
     }
 
-    face.begin();
-    Serial.println(F("[OK] FACE_READY"));
+    try {
+        face.begin();
+        Serial.println(F("[OK] FACE_READY"));
+    } catch (const std::exception& error) {
+        Serial.print(F("[ERR] FACE_INITIALIZATION_FAILED "));
+        Serial.println(error.what());
+    }
 
     try {
         poseStorage.begin();

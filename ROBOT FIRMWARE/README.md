@@ -71,7 +71,7 @@ Never power servos from the ESP32 3.3 V output. Join ESP32, PCA9685 logic, and s
 Install these Arduino libraries through Library Manager:
 
 - Adafruit PWM Servo Driver Library (3.x; the driver checks the `setPWM()` status)
-- LiquidCrystal I2C (a compatible library exposing `LiquidCrystal_I2C`)
+- Built-in `Pcf8574Lcd` driver for the common PCF8574-to-HD44780 backpack mapping
 
 The ESP32 Arduino core supplies `Preferences` for NVS storage.
 
@@ -100,7 +100,7 @@ arduino-cli monitor -p COM5 -c baudrate=115200
 - `PoseStorage` owns the Preferences/NVS lifecycle, snapshot writes, read-back verification, loading, clearing, and version-3 migration.
 - `SnapshotCodec` owns the version-4 binary format, CRC32, and encode/decode operations. It delegates domain validation to `DefaultPoseValidator` and has no NVS dependency.
 - Storage loads into a temporary collection; the application replaces the service collection only after the complete load succeeds.
-- `Face` owns LCD interpretation. A newline separates the two LCD rows; extra rows are ignored.
+- `Face` owns LCD interpretation. A newline separates the two LCD rows; extra rows are ignored. Its `Pcf8574Lcd` transport batches the three Enable states for each 4-bit nibble into one I²C transaction.
 - `ServoMotor` converts angles to PCA9685 PWM pulses. The application initializes I2C and the PCA9685.
 - Hardware initialization and runtime orchestration belong in the Arduino application, not in the models.
 - Pose edits change RAM only. Persist a collection with `poseStorage.save(poseService.getAllPoses())` after a group of edits.

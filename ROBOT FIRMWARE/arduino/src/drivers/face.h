@@ -1,7 +1,7 @@
 #pragma once
 
 #include <Arduino.h>
-#include <LiquidCrystal_I2C.h>
+#include "pcf8574_lcd.h"
 #include <stdexcept>
 #include <string.h>
 
@@ -12,7 +12,7 @@ public:
     static constexpr uint8_t LCD_ROWS = 2;
 
 private:
-    LiquidCrystal_I2C lcd;
+    Pcf8574Lcd lcd;
     bool initialized;
     char displayed[LCD_ROWS][LCD_COLUMNS] = {};
     bool displayCacheValid = false;
@@ -53,7 +53,7 @@ public:
         if (initialized) {
             return;
         }
-        lcd.init();
+        lcd.begin();
         lcd.backlight();
         lcd.clear();
         invalidateDisplayCache();
@@ -64,7 +64,9 @@ public:
         requireInitialized();
         validatePosition(column, row);
         lcd.setCursor(column, row);
-        lcd.print(text.substring(0, LCD_COLUMNS - column));
+        const size_t available = LCD_COLUMNS - column;
+        const size_t length = text.length() < available ? text.length() : available;
+        lcd.print(text.c_str(), length);
         // print() can change physical display contents outside the frame cache.
         invalidateDisplayCache();
     }
