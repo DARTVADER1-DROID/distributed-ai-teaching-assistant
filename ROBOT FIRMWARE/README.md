@@ -16,7 +16,44 @@ ROBOT FIRMWARE/
 └── README.md
 ```
 
-All firmware modules live under Arduino's supported `src/` directory, so Arduino IDE and Arduino CLI can discover them without fragile includes outside the sketch.
+All firmware modules live under Arduino's supported `src/` directory, so Arduino IDE and Arduino CLI can discover them as part of the sketch.
+
+## Serial pose command interface
+
+The ESP32 continuously reads newline-terminated commands from its USB serial port at **115200 baud**. Select **Newline** or **Both NL & CR** as the Serial Monitor line ending.
+
+| Command | Action |
+|---|---|
+| `POSE HAPPY` | Retrieve the stored pose named `HAPPY` and apply it |
+| `LIST` | List pose names loaded from NVS |
+| `HELP` | Print the available commands |
+
+Command keywords are uppercase. Pose names are matched exactly as stored (for example, `HAPPY` is different from `happy`). A pose name may contain spaces.
+
+Example session:
+
+```text
+> LIST
+[OK] POSE_COUNT 2
+  HAPPY
+  IDLE
+
+> POSE HAPPY
+[OK] POSE_APPLIED HAPPY
+
+> POSE UNKNOWN
+[ERR] PoseService: pose not found
+```
+
+The command flow is:
+
+1. The serial reader accumulates bytes into a fixed-size line buffer. It does not wait for a complete command, and discards overlong lines rather than executing truncated input.
+2. The command handler validates the command and asks `PoseService` for the requested pose.
+3. The application sends all eight stored servo targets through `ServoMotor` to the PCA9685.
+4. The application passes the pose's single expression string to `Face`; the display driver interprets its first newline as the LCD row separator.
+5. The serial interface reports success or an error.
+
+Only already-stored poses can be activated through this interface. Create and save poses in firmware code or another trusted provisioning path; the serial interface does not currently mutate NVS.
 
 ## Hardware baseline
 
@@ -64,12 +101,14 @@ arduino-cli monitor -p COM5 -c baudrate=115200
 - Pose edits change RAM only. Call `saveToNVS()` after a group of edits to persist them.
 - Call `beginStorage()` before NVS operations and `endStorage()` when storage access is finished.
 
-## NVS compatibility and limitations
+## Startup and NVS behavior
+
+At startup the application initializes I2C, PCA9685, LCD, and then loads pose records from the `robotposes` NVS namespace. It does not erase data when loading fails. The serial interface still responds, but pose activation/listing reports that storage is not ready.
 
 The pose record format is version 3. Older stored records are not migrated automatically. Back up any data you need before clearing or replacing the `robotposes` namespace. Do not erase NVS automatically during startup.
 
-All pose records are validated and encoded before flash writes begin. The record set is not yet a fully transactional, power-loss-safe snapshot; avoid removing power while `saveToNVS()` is running.
+Pose records are validated and encoded before flash writes begin. The record set is not yet a fully transactional, power-loss-safe snapshot; avoid removing power while `saveToNVS()` is running.
 
 ## Current scope
 
-The firmware currently provides pose models, pose persistence, and peripheral drivers. A non-blocking robot event loop, motion interpolation, sensor services, and hardware-level integration tests have not yet been added.
+The serial command loop is non-blocking and only applies complete stored poses. Motion interpolation, smooth servo transitions, serial command authentication, remote pose creation, and hardware-level integration tests have not yet been added.
