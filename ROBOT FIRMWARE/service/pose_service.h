@@ -104,7 +104,7 @@ private:
             throw std::runtime_error("PoseService: invalid NVS pose record");
         }
 
-        Pose pose(String(record.name));
+        Pose pose{String(record.name)};
         pose.updateExpression(
             String(record.expressionLine1),
             String(record.expressionLine2)
