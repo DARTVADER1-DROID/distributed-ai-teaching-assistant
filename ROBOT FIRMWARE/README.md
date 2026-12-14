@@ -10,7 +10,8 @@ ROBOT FIRMWARE/
 │   ├── arduino.ino
 │   └── src/
 │       ├── models/       # Hardware-independent robot data
-│       ├── service/      # Pose collection and NVS persistence
+│       ├── service/      # In-memory pose collection and CRUD
+│       ├── storage/      # NVS persistence and snapshot codec
 │       └── drivers/      # LCD and PCA9685 hardware drivers
 ├── .gitignore
 └── README.md
@@ -94,12 +95,16 @@ arduino-cli monitor -p COM5 -c baudrate=115200
 ## Design rules
 
 - `Pose` stores data only: a name, eight servo targets, and one opaque expression string.
-- `PoseService` manages poses and explicit NVS persistence. It has no display or servo-driver dependency.
+- `PoseService` owns only the in-memory pose collection, CRUD, capacity, and duplicate-name rules.
+- `PoseStorage` owns the Preferences/NVS lifecycle, snapshot writes, read-back verification, loading, clearing, and version-3 migration.
+- `SnapshotCodec` owns the version-4 binary format, validation, CRC32, and encode/decode operations. It has no NVS dependency.
+- Storage loads into a temporary collection; the application replaces the service collection only after the complete load succeeds.
 - `Face` owns LCD interpretation. A newline separates the two LCD rows; extra rows are ignored.
 - `ServoMotor` converts angles to PCA9685 PWM pulses. The application initializes I2C and the PCA9685.
 - Hardware initialization and runtime orchestration belong in the Arduino application, not in the models.
-- Pose edits change RAM only. Call `saveToNVS()` after a group of edits to persist them.
-- Call `beginStorage()` before NVS operations and `endStorage()` when storage access is finished.
+- Pose edits change RAM only. Persist a collection with `poseStorage.save(poseService.getAllPoses())` after a group of edits.
+- Call `poseStorage.begin()` before NVS operations and `poseStorage.end()` when storage access is finished.
+- Use `poseStorage.load(loadedPoses)` followed by `poseService.replaceAll(loadedPoses)` to load atomically into the in-memory service.
 
 ## Pose and storage limits
 
@@ -114,21 +119,21 @@ arduino-cli monitor -p COM5 -c baudrate=115200
 
 ## Startup and NVS behavior
 
-At startup the application initializes I2C, PCA9685, LCD, and then loads pose data from the `robotposes` NVS namespace. It does not erase data when loading fails. The serial interface still responds, but pose activation/listing reports that storage is not ready.
+At startup the application initializes I2C, PCA9685, LCD, opens `PoseStorage`, loads pose data from the `robotposes` NVS namespace into a temporary vector, and then transactionally installs that collection in `PoseService`. It does not erase data when loading fails. The serial interface still responds, but pose activation/listing reports that storage is not ready.
 
 ### Snapshot persistence
 
-All current poses are serialized into one `snapshot` blob. `saveToNVS()` validates the complete collection before writing, updates the single NVS key, reads it back, compares the bytes, and validates the decoded snapshot and CRC32 before reporting success.
+All current poses are serialized into one `snapshot` blob. `PoseStorage::save()` validates the complete collection before writing, updates the single NVS key, reads it back, compares the bytes, and validates the decoded snapshot and CRC32 before reporting success.
 
 ESP-IDF NVS is designed to protect individual key updates against sudden power loss: after an interrupted update, the previous value or the new value should remain available. This is not a guarantee against out-of-spec power conditions, flash damage, or a full/fragmented NVS partition. Do not remove power during writes, and test the actual partition and power supply.
 
-`loadFromNVS()` validates the entire snapshot and decodes into a temporary collection. It replaces the in-memory collection only after every field, length, angle, duplicate name, version, and checksum has passed validation. A corrupt or unsupported snapshot is not silently erased.
+`PoseStorage::load()` validates the entire snapshot and decodes into a temporary collection. It replaces the in-memory collection only after every field, length, angle, duplicate name, version, and checksum has passed validation. A corrupt or unsupported snapshot is not silently erased.
 
-`clearNVS()` writes and verifies a valid empty snapshot instead of deleting multiple keys. `deleteAllPoses()` only clears RAM; call `clearNVS()` when the persisted snapshot must also become empty.
+`PoseStorage::clear()` writes and verifies a valid empty snapshot instead of deleting multiple keys. `deleteAllPoses()` only clears RAM; call `PoseStorage::clear()` when the persisted snapshot must also become empty.
 
 ### Automatic migration of existing version-3 devices
 
-The previous firmware stored separate `p0`–`p63` records and a `count` key. On startup, `loadFromNVS()` now detects this legacy layout and automatically runs the version-3-to-version-4 migration. No temporary source-code edit or special migration firmware is required.
+The previous firmware stored separate `p0`–`p63` records and a `count` key. On startup, `PoseStorage::load()` now detects this legacy layout and automatically runs the version-3-to-version-4 migration. No temporary source-code edit or special migration firmware is required.
 
 The migration validates every legacy record, writes and reads back the new version-4 snapshot, verifies its checksum, and only then replaces the in-memory pose collection. All old version-3 keys remain in NVS as a recovery backup. A successful automatic migration prints:
 
