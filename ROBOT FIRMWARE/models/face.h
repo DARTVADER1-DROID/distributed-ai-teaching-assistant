@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <LiquidCrystal_I2C.h>
 #include <stdexcept>
+#include <string.h>
 
 class Face {
 public:
@@ -27,18 +28,16 @@ private:
     void render(const char* label, const char* features) {
         lcd.clear();
 
-        // Center the expression name on the first row.
-        uint8_t labelLength = strlen(label);
-        uint8_t labelColumn = (labelLength < LCD_COLUMNS)
+        const size_t labelLength = strlen(label);
+        const uint8_t labelColumn = (labelLength < LCD_COLUMNS)
             ? (LCD_COLUMNS - labelLength) / 2
             : 0;
 
         lcd.setCursor(labelColumn, 0);
         lcd.print(label);
 
-        // Center a compact ASCII face on the second row.
-        uint8_t featureLength = strlen(features);
-        uint8_t featureColumn = (featureLength < LCD_COLUMNS)
+        const size_t featureLength = strlen(features);
+        const uint8_t featureColumn = (featureLength < LCD_COLUMNS)
             ? (LCD_COLUMNS - featureLength) / 2
             : 0;
 
@@ -73,7 +72,7 @@ public:
         } else if (normalized == "CONFUSED") {
             render("CONFUSED", "( @_@ )");
         } else if (normalized == "TALKING") {
-            render("TALKING", "( o 口 o )");
+            render("TALKING", "( o  O  o )");
         } else if (normalized == "SLEEPING") {
             render("SLEEPING", "(-.-) zZ");
         } else if (normalized == "ERROR") {
