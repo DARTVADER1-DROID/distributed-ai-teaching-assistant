@@ -190,7 +190,7 @@ public:
     static void validateCollection(const std::vector<Pose>& collection) {
         requireCapacity(collection.size());
         for (size_t i = 0; i < collection.size(); ++i) {
-            validateForStorage(collection[i]);
+            validatePose(collection[i]);
             for (size_t j = i + 1; j < collection.size(); ++j) {
                 if (collection[i].getName() == collection[j].getName()) {
                     throw std::invalid_argument(
@@ -205,7 +205,7 @@ public:
 private:
     static std::vector<uint8_t> serializeSnapshot(
         const std::vector<Pose>& collection, uint32_t generation) {
-        validateUniqueNames(collection);
+        validateCollection(collection);
 
         std::vector<uint8_t> payload;
         payload.reserve(collection.size() * MAX_RECORD_SIZE);
