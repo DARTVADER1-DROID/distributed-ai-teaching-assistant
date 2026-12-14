@@ -1,6 +1,8 @@
 #include <Arduino.h>
 #include <Wire.h>
 #include <ctype.h>
+#include <exception>
+#include <stdexcept>
 #include <string.h>
 
 #include <models/pose.h>
