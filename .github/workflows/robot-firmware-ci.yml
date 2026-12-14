@@ -1,0 +1,44 @@
+name: Robot Firmware CI
+
+on:
+  push:
+    paths:
+      - "ROBOT FIRMWARE/**"
+      - ".github/workflows/robot-firmware-ci.yml"
+  pull_request:
+    paths:
+      - "ROBOT FIRMWARE/**"
+      - ".github/workflows/robot-firmware-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile-esp32:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Arduino CLI
+        uses: arduino/setup-arduino-cli@v2
+
+      - name: Install ESP32 platform
+        run: |
+          arduino-cli config init
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32
+
+      - name: Install firmware libraries
+        run: |
+          arduino-cli lib update-index
+          arduino-cli lib install "Adafruit PWM Servo Driver Library"
+          arduino-cli lib install "LiquidCrystal I2C"
+
+      - name: Compile ESP32 firmware with C++ exceptions
+        run: |
+          arduino-cli compile \
+            --fqbn esp32:esp32:esp32 \
+            --build-property "compiler.cpp.extra_flags=-fexceptions" \
+            "ROBOT FIRMWARE/arduino"
