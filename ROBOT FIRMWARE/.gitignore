@@ -8,4 +8,8 @@ arduino/*.eep
 arduino/*.lss
 arduino/*.sym
 arduino/*.ino.*.cpp
-*.DS_Store
+
+# Editor and operating-system files
+.DS_Store
+Thumbs.db
+.vscode/
