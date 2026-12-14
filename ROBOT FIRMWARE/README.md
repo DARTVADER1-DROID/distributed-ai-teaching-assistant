@@ -126,18 +126,18 @@ ESP-IDF NVS is designed to protect individual key updates against sudden power l
 
 `clearNVS()` writes and verifies a valid empty snapshot instead of deleting multiple keys. `deleteAllPoses()` only clears RAM; call `clearNVS()` when the persisted snapshot must also become empty.
 
-### Migrating existing version-3 devices
+### Automatic migration of existing version-3 devices
 
-The previous firmware stored separate `p0`–`p63` records and a `count` key. The new firmware does not reinterpret those records as version 4 and does not delete them automatically.
+The previous firmware stored separate `p0`–`p63` records and a `count` key. On startup, `loadFromNVS()` now detects this legacy layout and automatically runs the version-3-to-version-4 migration. No temporary source-code edit or special migration firmware is required.
 
-For a device that already contains version-3 data:
+The migration validates every legacy record, writes and reads back the new version-4 snapshot, verifies its checksum, and only then replaces the in-memory pose collection. All old version-3 keys remain in NVS as a recovery backup. A successful automatic migration prints:
 
-1. Back up the device's NVS contents if the poses are important.
-2. Temporarily call `poseService.migrateLegacyStorage()` after `beginStorage()` and instead of `loadFromNVS()` for the first migration boot.
-3. The migration validates every legacy record, writes and verifies the new snapshot, and keeps all old version-3 keys as a recovery backup.
-4. After migration succeeds, restore the normal `loadFromNVS()` startup call and upload the regular firmware.
+```text
+[OK] LEGACY_POSE_STORAGE_MIGRATED_TO_V4
+[OK] POSES_LOADED <count>
+```
 
-If migration reports more than 14 legacy poses, malformed records, duplicate names, or orphaned records, it stops without deleting the old data. Resolve or back up those records before proceeding. Do not erase the whole NVS partition to work around a migration error.
+If migration encounters more than 14 legacy poses, malformed records, duplicate names, or orphaned records, startup reports a storage-load error and preserves the original legacy data. It does not erase NVS or silently discard records. Back up and resolve the reported issue before retrying. The migration needs enough free NVS space to hold the new snapshot while the old records remain present.
 
 ## Current scope
 
