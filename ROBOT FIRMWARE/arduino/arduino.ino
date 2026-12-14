@@ -28,6 +28,14 @@ size_t serialCommandLength = 0;
 bool discardingOversizedCommand = false;
 bool servoControllerReady = false;
 bool poseStorageReady = false;
+float lastCommandedAngles[Pose::SERVO_COUNT] = {};
+bool servoChannelInitialized[Pose::SERVO_COUNT] = {};
+
+void invalidateServoCache() {
+    for (uint8_t channel = 0; channel < Pose::SERVO_COUNT; ++channel) {
+        servoChannelInitialized[channel] = false;
+    }
+}
 
 char* trimWhitespace(char* value) {
     while (*value != '\0' && isspace(static_cast<unsigned char>(*value))) {
@@ -57,10 +65,19 @@ void applyPose(const Pose& pose) {
         throw std::logic_error("Face display is not initialized");
     }
 
-    // The pose model supplies target values; drivers perform the hardware I/O.
+    // Skip PWM writes when a channel already has the requested commanded angle.
+    // Cache entries are updated only after the driver confirms a successful write.
     for (uint8_t channel = 0; channel < Pose::SERVO_COUNT; ++channel) {
         const ServoPosition& position = pose.getServoPosition(channel);
-        servoMotor.setAngle(position.getAngle(), position.getChannel());
+        const uint8_t servoChannel = position.getChannel();
+        const float requestedAngle = position.getAngle();
+
+        if (!servoChannelInitialized[servoChannel] ||
+            lastCommandedAngles[servoChannel] != requestedAngle) {
+            servoMotor.setAngle(requestedAngle, servoChannel);
+            lastCommandedAngles[servoChannel] = requestedAngle;
+            servoChannelInitialized[servoChannel] = true;
+        }
     }
 
     face.displayExpression(pose.getExpression());
@@ -194,6 +211,7 @@ void setup() {
 
     if (pca9685.begin()) {
         pca9685.setPWMFreq(ServoMotor::DEFAULT_FREQUENCY_HZ);
+        invalidateServoCache();
         servoControllerReady = true;
         Serial.println(F("[OK] PCA9685_READY"));
     } else {
