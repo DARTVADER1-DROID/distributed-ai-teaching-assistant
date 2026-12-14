@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 #include <LiquidCrystal_I2C.h>
+#include <stdexcept>
 
 class Face {
 public:
@@ -10,31 +11,63 @@ public:
 
 private:
     LiquidCrystal_I2C lcd;
+    bool initialized;
+
+    static void validatePosition(uint8_t column, uint8_t row) {
+        if (column >= LCD_COLUMNS) {
+            throw std::out_of_range(
+                "Face: LCD column must be between 0 and 15"
+            );
+        }
+
+        if (row >= LCD_ROWS) {
+            throw std::out_of_range(
+                "Face: LCD row must be 0 or 1"
+            );
+        }
+    }
+
+    void requireInitialized() const {
+        if (!initialized) {
+            throw std::logic_error(
+                "Face: call begin() before using the LCD"
+            );
+        }
+    }
 
 public:
     explicit Face(uint8_t i2cAddress = 0x27)
-        : lcd(i2cAddress, LCD_COLUMNS, LCD_ROWS) {
+        : lcd(i2cAddress, LCD_COLUMNS, LCD_ROWS),
+          initialized(false) {
+        if (i2cAddress < 0x03 || i2cAddress > 0x77) {
+            throw std::out_of_range(
+                "Face: I2C address must be a valid 7-bit address (0x03-0x77)"
+            );
+        }
     }
 
-    // Initialize after configuring the I2C bus with Wire.begin().
+    // Configure Wire.begin(SDA, SCL) before calling begin().
     void begin() {
         lcd.init();
         lcd.backlight();
         lcd.clear();
+        initialized = true;
     }
 
-    // Print text at a specific LCD position.
+    // Print text from a specified LCD cursor position.
+    // Text extending beyond the row is clipped by the LCD.
     void print(const String& text, uint8_t column = 0, uint8_t row = 0) {
-        if (column >= LCD_COLUMNS || row >= LCD_ROWS) {
-            return;
-        }
+        requireInitialized();
+        validatePosition(column, row);
 
         lcd.setCursor(column, row);
-        lcd.print(text);
+        lcd.print(text.substring(0, LCD_COLUMNS - column));
     }
 
-    // Replace the contents of both LCD rows.
+    // Replace both LCD rows. Each line is clipped to 16 characters.
     void display(const String& firstLine, const String& secondLine = "") {
+        requireInitialized();
+
         lcd.clear();
 
         lcd.setCursor(0, 0);
@@ -45,14 +78,21 @@ public:
     }
 
     void clear() {
+        requireInitialized();
         lcd.clear();
     }
 
     void setBacklight(bool enabled) {
+        requireInitialized();
+
         if (enabled) {
             lcd.backlight();
         } else {
             lcd.noBacklight();
         }
-    };
+    }
+
+    bool isInitialized() const {
+        return initialized;
+    }
 };
