@@ -23,8 +23,8 @@ ApplicationCoordinator::ApplicationCoordinator(
     connect(&yolo_, &YoloService::inferenceError,
             this, &ApplicationCoordinator::operationFailed);
 
-    // YOLO emits from its worker thread. Queue the lightweight rule evaluation
-    // onto this object's thread; camera capture and inference remain independent.
+    // YOLO emits from its worker thread. Queue rule evaluation onto the
+    // application thread; the camera and inference worker remain independent.
     connect(&yolo_, &YoloService::detectionBatchReady,
             handRaise_, &HandRaiseService::process,
             Qt::QueuedConnection);
@@ -39,13 +39,15 @@ bool ApplicationCoordinator::startYolo(const QString &path) {
         return false;
     }
 
-    handRaise_->reset();
+    handRaise_->setEnabled(true);
     camera_.start();
     return true;
 }
 
 void ApplicationCoordinator::stopYolo() {
+    // Stop inference first, then disable the consumer so already-queued pose
+    // batches cannot publish stale hand-raise results after shutdown.
     yolo_.stop();
+    handRaise_->setEnabled(false);
     camera_.stop();
-    handRaise_->reset();
 }
