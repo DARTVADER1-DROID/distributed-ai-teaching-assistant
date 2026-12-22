@@ -1,6 +1,6 @@
 # Teaching Assistant Desktop Runtime
 
-Qt 6 Widgets application with camera capture and YOLOv8 Pose ONNX inference.
+Qt 6 Widgets application with camera capture, YOLOv8 Pose ONNX inference, and rule-based hand-raise detection.
 
 ## Requirements
 - CMake 3.21+
@@ -30,8 +30,21 @@ Unsupported: detection-only, segmentation, OBB, end-to-end/NMS-exported outputs,
 - DetectionBatch: frame identity/dimensions and person detections with source-frame pixel bounding boxes and 17 COCO-order keypoints.
 - CameraService: captures and publishes framework-independent frames.
 - YoloService: dedicated inference worker with a one-slot latest-frame queue; publishes immutable structured pose batches and a UI summary.
-- ApplicationCoordinator: connects camera frames to YOLO and coordinates lifecycle.
+- HandRaiseService: consumes pose batches and applies classroom hand-raise rules. It runs in the application thread and does not create another AI worker.
+- ApplicationCoordinator: connects camera, YOLO and hand-raise services and coordinates lifecycle.
 - CameraPanel and MainWindow: presentation and user interaction only.
+
+## Hand-raise rules
+- Zero detected people: No person detected.
+- More than one detected person: Only one person is allowed in the frame. This rule takes priority over gesture evaluation.
+- Exactly one person: both wrist/shoulder pairs must have keypoint confidence >= 0.50; otherwise the result is Unable to determine hand position.
+- A wrist counts as raised when it is at least 5% of the frame height above its corresponding shoulder.
+- Neither hand raised: No hand raised.
+- Exactly one hand raised: Left hand raised or Right hand raised.
+- Both hands raised: Multiple hand raises are not allowed.
+- A result must be observed in three consecutive processed pose batches before the displayed status changes. The filter applies to all statuses.
+
+The service uses COCO keypoint indices: left/right shoulders 5/6 and left/right wrists 9/10. Keypoint confidence and the 5% vertical margin are initial fixed defaults, not calibrated values. The three-frame filter counts processed inference batches (the YOLO worker may drop camera frames by design).
 
 ## Limitations
 - OpenCV DNN CPU backend only.
