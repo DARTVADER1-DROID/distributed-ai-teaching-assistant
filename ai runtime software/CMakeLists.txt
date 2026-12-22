@@ -12,13 +12,16 @@ add_executable(teaching_assistant_runtime
     app/main.cpp
     include/contracts/video_frame.h
     include/contracts/detection.h
+    include/contracts/hand_raise_result.h
     include/camera/camera_service.h
     include/ai/yolo/yolo_service.h
+    include/hand_raise/hand_raise_service.h
     include/application/application_coordinator.h
     include/ui/camera_panel.h
     include/ui/main_window.h
     src/camera/camera_service.cpp
     src/ai/yolo/yolo_service.cpp
+    src/hand_raise/hand_raise_service.cpp
     src/application/application_coordinator.cpp
     src/ui/camera_panel.cpp
     src/ui/main_window.cpp
