@@ -1,0 +1,70 @@
+name: Windows Runtime CI
+
+on:
+  push:
+    paths:
+      - "ai runtime software/**"
+      - ".github/workflows/windows-runtime-ci.yml"
+  pull_request:
+    paths:
+      - "ai runtime software/**"
+      - ".github/workflows/windows-runtime-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    name: Build runtime (Windows x64 / MSVC)
+    runs-on: windows-2022
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.8.3"
+          arch: win64_msvc2022_64
+          modules: qtmultimedia
+          dir: ${{ runner.temp }}/Qt
+          cache: true
+
+      - name: Set up vcpkg
+        shell: pwsh
+        run: |
+          $vcpkgRoot = Join-Path ${{ runner.temp }} "vcpkg"
+          git clone https://github.com/microsoft/vcpkg.git $vcpkgRoot
+          & (Join-Path $vcpkgRoot "bootstrap-vcpkg.bat") -disableMetrics
+          "VCPKG_ROOT=$vcpkgRoot" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Install OpenCV
+        shell: pwsh
+        run: |
+          & "$env:VCPKG_ROOT\vcpkg.exe" install "opencv4[dnn]:x64-windows"
+
+      - name: Configure runtime
+        shell: pwsh
+        run: |
+          $qtRoot = Join-Path ${{ runner.temp }} "Qt/6.8.3/msvc2022_64"
+          $opencvRoot = Join-Path $env:VCPKG_ROOT "installed/x64-windows"
+          cmake -S "ai runtime software" -B build/runtime -G "Visual Studio 17 2022" -A x64 `
+            "-DQt6_DIR=$qtRoot/lib/cmake/Qt6" `
+            "-DOpenCV_DIR=$opencvRoot/share/opencv4"
+
+      - name: Build runtime
+        run: cmake --build build/runtime --config Release --parallel
+
+      - name: Install runtime
+        run: cmake --install build/runtime --config Release --prefix build/runtime-install
+
+      - name: Upload Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: teaching-assistant-runtime-windows-x64
+          path: build/runtime-install/**
+          if-no-files-found: error
+          retention-days: 14
