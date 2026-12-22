@@ -12,9 +12,9 @@ class HandRaiseService final : public QObject {
 public:
     explicit HandRaiseService(QObject *parent = nullptr);
 
-    // Called in the service object's thread with each completed pose batch.
+    // Called in this object's thread for each completed pose batch.
     void process(contracts::DetectionBatchPtr batch);
-    void reset();
+    void setEnabled(bool enabled);
 
 signals:
     void resultReady(const contracts::HandRaiseResult &result);
@@ -28,6 +28,7 @@ private:
     static constexpr float kRaisedHandMarginRatio = 0.05F;
     static constexpr std::size_t kStableFrameCount = 3;
 
+    bool enabled_ = false;
     contracts::HandRaiseResult candidateResult_{};
     std::size_t consecutiveFrames_ = 0;
     bool hasPublishedResult_ = false;
