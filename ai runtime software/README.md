@@ -1,50 +1,41 @@
 # Teaching Assistant Desktop Runtime
 
-Qt 6 Widgets application with camera capture and YOLOv8 ONNX inference.
+Qt 6 Widgets application with camera capture and YOLOv8 Pose ONNX inference.
 
 ## Requirements
-
 - CMake 3.21+
 - C++17 compiler (MSVC, GCC, or Clang)
 - Qt 6.2+ modules: Widgets and Multimedia
 - OpenCV 4.x with core, imgproc, and dnn modules
-- YOLOv8 detection model exported to ONNX
+- YOLOv8 Pose model exported to ONNX
 
 ## Build
-
     cmake -S . -B build
     cmake --build build --config Release
 
 For non-standard installations, provide Qt6_DIR and/or OpenCV_DIR during CMake configuration.
 
 ## Run
+Launch the application, select a YOLOv8 Pose ONNX model, then press Start YOLOv8 Pose. Starting inference also requests camera startup.
 
-Launch the application, turn the camera on, select a YOLOv8 ONNX model, then press Start YOLOv8. Starting YOLOv8 also requests camera startup.
+Export the standard COCO 17-keypoint model:
+    yolo export model=yolov8n-pose.pt format=onnx imgsz=640
 
-Export a compatible model with Ultralytics:
+The adapter targets raw standard YOLOv8 Pose output [1,56,N] or [1,N,56]. Each candidate contains box center-x, center-y, width, height, person confidence, then 17 COCO keypoint triples (x, y, confidence). Preprocessing uses RGB, 1/255 scaling and 640x640 letterboxing; confidence threshold is 0.25 and NMS threshold is 0.45.
 
-    yolo export model=yolov8n.pt format=onnx imgsz=640
-
-The initial adapter targets standard YOLOv8 detection outputs [1,84,8400] or [1,8400,84] for the COCO 80-class model at 640 input. It uses OpenCV DNN CPU inference, RGB input, 1/255 scaling, 640x640 letterboxing, confidence threshold 0.25, and class-wise NMS threshold 0.45.
-
-Not supported yet: segmentation, pose, OBB, end-to-end/NMS-exported outputs, or custom output layouts. The ONNX model is not bundled.
+Unsupported: detection-only, segmentation, OBB, end-to-end/NMS-exported outputs, custom keypoint counts and custom output layouts. Model weights are not bundled.
 
 ## Architecture
-
-- contracts/VideoFrame: owned RGB24 pixels, dimensions, stride, sequence, and monotonic timestamp. No Qt Multimedia or OpenCV types.
-- contracts/DetectionBatch: frame identity/dimensions and structured class IDs, labels, confidence scores, and source-frame pixel bounding boxes.
-- CameraService: Qt Multimedia capture; publishes the framework-independent frame and preview image.
-- YoloService: loads ONNX and performs preprocessing, inference, and postprocessing on its own worker thread. A one-slot latest-frame queue prevents inference backlog. It publishes structured detection batches for backend consumers and a human-readable summary for the current UI.
-- ApplicationCoordinator: connects camera frames to YOLO and coordinates startup/shutdown.
+- VideoFrame: owned RGB24 pixels, dimensions, stride, sequence and monotonic timestamp; no Qt Multimedia or OpenCV types.
+- DetectionBatch: frame identity/dimensions and person detections with source-frame pixel bounding boxes and 17 COCO-order keypoints.
+- CameraService: captures and publishes framework-independent frames.
+- YoloService: dedicated inference worker with a one-slot latest-frame queue; publishes immutable structured pose batches and a UI summary.
+- ApplicationCoordinator: connects camera frames to YOLO and coordinates lifecycle.
 - CameraPanel and MainWindow: presentation and user interaction only.
 
-Frames and detection batches are immutable shared_ptr values so consumers can share data without copying large buffers. Future model services should own their own bounded input policy.
-
 ## Limitations
-
 - OpenCV DNN CPU backend only.
-- First available camera is selected; device selection/resolution controls are not implemented.
-- YOLO can load before camera startup completes; it waits for incoming frames.
-- Stopping YOLO currently stops the camera. Multiple future camera consumers will require shared camera-demand coordination.
-- Results are summarized in the status label; drawing bounding boxes is not yet implemented.
-- Build and runtime validation must be performed against the target machine's Qt/OpenCV installation.
+- First available camera is selected.
+- Stopping YOLO currently stops the camera; multiple camera consumers need shared demand coordination.
+- Pose skeleton overlay is not implemented.
+- Build and runtime validation against the target Qt/OpenCV installation and exact ONNX model remain outstanding.
