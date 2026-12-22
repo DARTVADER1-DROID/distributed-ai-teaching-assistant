@@ -1,4 +1,5 @@
 #pragma once
+#include "contracts/detection.h"
 #include "contracts/video_frame.h"
 #include <QObject>
 #include <QString>
@@ -20,6 +21,7 @@ public:
 signals:
     void statusChanged(const QString &status);
     void detectionsReady(const QString &summary);
+    void detectionBatchReady(contracts::DetectionBatchPtr batch);
     void inferenceError(const QString &message);
 private:
     void workerMain(QString modelPath);

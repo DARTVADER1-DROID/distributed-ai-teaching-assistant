@@ -14,7 +14,15 @@ constexpr int INPUT_SIZE=640;
 constexpr float CONFIDENCE=0.25F;
 constexpr float NMS_THRESHOLD=0.45F;
 struct LetterboxInfo{float scale=1.0F;int padX=0;int padY=0;};
-cv::Mat makeInput(const contracts::VideoFrame &frame,LetterboxInfo &info){
+const std::vector<std::string>& cocoNames(){
+    static const std::vector<std::string> names={"person","bicycle","car","motorcycle","airplane","bus","train","truck","boat","traffic light","fire hydrant","stop sign","parking meter","bench","bird","cat","dog","horse","sheep","cow","elephant","bear","zebra","giraffe","backpack","umbrella","handbag","tie","suitcase","frisbee","skis","snowboard","sports ball","kite","baseball bat","baseball glove","skateboard","surfboard","tennis racket","bottle","wine glass","cup","fork","knife","spoon","bowl","banana","apple","sandwich","orange","broccoli","carrot","hot dog","pizza","donut","cake","chair","couch","potted plant","bed","dining table","toilet","tv","laptop","mouse","remote","keyboard","cell phone","microwave","oven","toaster","sink","refrigerator","book","clock","vase","scissors","teddy bear","hair drier","toothbrush"};
+    return names;
+}
+std::string className(int id){
+    const auto&names=cocoNames();
+    return id>=0&&std::size_t(id)<names.size()?names[std::size_t(id)]:"class_"+std::to_string(id);
+}
+cv::Mat makeInput(const contracts::VideoFrame&frame,LetterboxInfo&info){
     cv::Mat source(int(frame.height),int(frame.width),CV_8UC3,const_cast<std::uint8_t*>(frame.data.data()),frame.stride);
     info.scale=std::min(float(INPUT_SIZE)/frame.width,float(INPUT_SIZE)/frame.height);
     const int w=int(std::round(frame.width*info.scale)),h=int(std::round(frame.height*info.scale));
@@ -24,10 +32,9 @@ cv::Mat makeInput(const contracts::VideoFrame &frame,LetterboxInfo &info){
     return canvas;
 }
 QString makeSummary(const std::vector<int>&ids,const std::vector<float>&scores){
-    static const std::vector<QString> names={"person","bicycle","car","motorcycle","airplane","bus","train","truck","boat","traffic light","fire hydrant","stop sign","parking meter","bench","bird","cat","dog","horse","sheep","cow","elephant","bear","zebra","giraffe","backpack","umbrella","handbag","tie","suitcase","frisbee","skis","snowboard","sports ball","kite","baseball bat","baseball glove","skateboard","surfboard","tennis racket","bottle","wine glass","cup","fork","knife","spoon","bowl","banana","apple","sandwich","orange","broccoli","carrot","hot dog","pizza","donut","cake","chair","couch","potted plant","bed","dining table","toilet","tv","laptop","mouse","remote","keyboard","cell phone","microwave","oven","toaster","sink","refrigerator","book","clock","vase","scissors","teddy bear","hair drier","toothbrush"};
     if(ids.empty())return QStringLiteral("YOLOv8: no detections");
     QStringList labels;const auto count=std::min<std::size_t>(ids.size(),5);
-    for(std::size_t i=0;i<count;++i){const int id=ids[i];const QString label=id>=0&&std::size_t(id)<names.size()?names[std::size_t(id)]:QStringLiteral("class_%1").arg(id);labels.append(QStringLiteral("%1 %2%").arg(label).arg(int(scores[i]*100.0F)));}
+    for(std::size_t i=0;i<count;++i)labels.append(QStringLiteral("%1 %2%").arg(QString::fromStdString(className(ids[i]))).arg(int(scores[i]*100.0F)));
     if(ids.size()>count)labels.append(QStringLiteral("+%1 more").arg(ids.size()-count));
     return QStringLiteral("YOLOv8: %1 object(s) — %2").arg(ids.size()).arg(labels.join(", "));
 }
@@ -35,10 +42,10 @@ QString makeSummary(const std::vector<int>&ids,const std::vector<float>&scores){
 YoloService::YoloService(QObject*parent):QObject(parent){}
 YoloService::~YoloService(){stop();}
 bool YoloService::start(const QString&path){
-    std::lock_guard<std::mutex> lifecycleLock(lifecycleMutex_);
+    std::lock_guard<std::mutex>lifecycleLock(lifecycleMutex_);
     if(path.trimmed().isEmpty())return false;
     {
-        std::unique_lock<std::mutex> lock(mutex_);
+        std::unique_lock<std::mutex>lock(mutex_);
         if(startingOrRunning_)return false;
         if(worker_.joinable()){lock.unlock();worker_.join();lock.lock();}
         stopRequested_=false;startingOrRunning_=true;
@@ -47,15 +54,15 @@ bool YoloService::start(const QString&path){
     return true;
 }
 void YoloService::stop(){
-    std::lock_guard<std::mutex> lifecycleLock(lifecycleMutex_);
+    std::lock_guard<std::mutex>lifecycleLock(lifecycleMutex_);
     {
-        std::lock_guard<std::mutex> lock(mutex_);
+        std::lock_guard<std::mutex>lock(mutex_);
         if(!worker_.joinable()){startingOrRunning_=false;pendingFrame_.reset();return;}
         stopRequested_=true;pendingFrame_.reset();
     }
     condition_.notify_all();
     if(worker_.joinable())worker_.join();
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::lock_guard<std::mutex>lock(mutex_);
     startingOrRunning_=false;stopRequested_=false;
 }
 void YoloService::submitFrame(contracts::VideoFramePtr frame){
@@ -84,7 +91,6 @@ void YoloService::workerMain(QString modelPath){
 }
 void YoloService::processFrame(const contracts::VideoFrame&frame,cv::dnn::Net&net){
     LetterboxInfo lb;const cv::Mat image=makeInput(frame,lb);cv::Mat blob;
-    // Frames arrive as RGB24, which is already the channel order expected by YOLO.
     cv::dnn::blobFromImage(image,blob,1.0/255.0,cv::Size(INPUT_SIZE,INPUT_SIZE),cv::Scalar(),false,false,CV_32F);
     net.setInput(blob);std::vector<cv::Mat>outputs;net.forward(outputs,net.getUnconnectedOutLayersNames());
     if(outputs.empty()||outputs[0].empty())throw std::runtime_error("YOLOv8 returned an empty output tensor.");
@@ -112,7 +118,18 @@ void YoloService::processFrame(const contracts::VideoFrame&frame,cv::dnn::Net&ne
         for(int index:local)kept.push_back(original[std::size_t(index)]);
     }
     std::sort(kept.begin(),kept.end(),[&scores](int x,int y){return scores[x]>scores[y];});
+    auto batch=std::make_shared<contracts::DetectionBatch>();
+    batch->frameSequence=frame.sequence;batch->timestampNs=frame.timestampNs;
+    batch->frameWidth=frame.width;batch->frameHeight=frame.height;
     std::vector<int>foundIds;std::vector<float>foundScores;
-    for(int index:kept){foundIds.push_back(classIds[std::size_t(index)]);foundScores.push_back(scores[std::size_t(index)]);}
+    for(int index:kept){
+        const auto i=std::size_t(index);const auto&box=boxes[i];
+        contracts::Detection detection;
+        detection.classId=classIds[i];detection.className=className(classIds[i]);detection.confidence=scores[i];
+        detection.bounds={float(box.x),float(box.y),float(box.width),float(box.height)};
+        batch->detections.push_back(std::move(detection));
+        foundIds.push_back(classIds[i]);foundScores.push_back(scores[i]);
+    }
+    emit detectionBatchReady(std::static_pointer_cast<const contracts::DetectionBatch>(batch));
     emit detectionsReady(makeSummary(foundIds,foundScores));
 }

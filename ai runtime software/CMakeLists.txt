@@ -11,6 +11,7 @@ find_package(OpenCV 4 REQUIRED COMPONENTS core imgproc dnn)
 add_executable(teaching_assistant_runtime
     app/main.cpp
     include/contracts/video_frame.h
+    include/contracts/detection.h
     include/camera/camera_service.h
     include/ai/yolo/yolo_service.h
     include/application/application_coordinator.h
@@ -22,10 +23,7 @@ add_executable(teaching_assistant_runtime
     src/ui/camera_panel.cpp
     src/ui/main_window.cpp
 )
-target_include_directories(teaching_assistant_runtime PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/include
-    ${OpenCV_INCLUDE_DIRS}
-)
+target_include_directories(teaching_assistant_runtime PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include ${OpenCV_INCLUDE_DIRS})
 target_link_libraries(teaching_assistant_runtime PRIVATE Qt6::Widgets Qt6::Multimedia ${OpenCV_LIBS})
 target_compile_features(teaching_assistant_runtime PRIVATE cxx_std_17)
 if(MSVC)
