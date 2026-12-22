@@ -8,11 +8,11 @@ constexpr std::size_t kRightShoulder = 6;
 constexpr std::size_t kLeftWrist = 9;
 constexpr std::size_t kRightWrist = 10;
 
-bool isReliable(const contracts::Keypoint &point) {
+bool isReliable(const contracts::Keypoint &point, float threshold) {
     return std::isfinite(point.x) &&
            std::isfinite(point.y) &&
            std::isfinite(point.confidence) &&
-           point.confidence >= 0.50F;
+           point.confidence >= threshold;
 }
 
 bool isRaised(const contracts::Keypoint &wrist,
@@ -32,14 +32,15 @@ HandRaiseService::HandRaiseService(QObject *parent)
 }
 
 void HandRaiseService::process(contracts::DetectionBatchPtr batch) {
-    if (!batch) {
+    if (!enabled_ || !batch) {
         return;
     }
 
     publishWhenStable(analyze(*batch));
 }
 
-void HandRaiseService::reset() {
+void HandRaiseService::setEnabled(bool enabled) {
+    enabled_ = enabled;
     candidateResult_ = {};
     consecutiveFrames_ = 0;
     hasPublishedResult_ = false;
@@ -62,7 +63,7 @@ contracts::HandRaiseResult HandRaiseService::analyze(
     }
 
     const auto &keypoints = batch.detections.front().keypoints;
-    if (keypoints.size() <= kRightWrist) {
+    if (keypoints.size() <= kRightWrist || batch.frameHeight == 0) {
         result.status = contracts::HandRaiseStatus::KeypointsUnavailable;
         return result;
     }
@@ -72,11 +73,12 @@ contracts::HandRaiseResult HandRaiseService::analyze(
     const auto &leftWrist = keypoints[kLeftWrist];
     const auto &rightWrist = keypoints[kRightWrist];
 
-    // Both arm pairs must be reliable so that a second raised hand is not
-    // accidentally missed because one side was occluded or poorly detected.
-    if (!isReliable(leftShoulder) || !isReliable(rightShoulder) ||
-        !isReliable(leftWrist) || !isReliable(rightWrist) ||
-        batch.frameHeight == 0) {
+    // Both arm pairs must be reliable so a second raised hand is not missed
+    // when one side is occluded or poorly detected.
+    if (!isReliable(leftShoulder, kKeypointConfidenceThreshold) ||
+        !isReliable(rightShoulder, kKeypointConfidenceThreshold) ||
+        !isReliable(leftWrist, kKeypointConfidenceThreshold) ||
+        !isReliable(rightWrist, kKeypointConfidenceThreshold)) {
         result.status = contracts::HandRaiseStatus::KeypointsUnavailable;
         return result;
     }
