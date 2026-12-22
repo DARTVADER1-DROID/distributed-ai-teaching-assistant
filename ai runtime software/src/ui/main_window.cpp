@@ -1,5 +1,6 @@
 #include "ui/main_window.h"
 
+#include <QFont>
 #include <QLabel>
 #include <QStatusBar>
 #include <QVBoxLayout>

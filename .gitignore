@@ -1,14 +1,21 @@
-# CMake build output
-/build/
-/cmake-build-*/
-/CMakeFiles/
-/CMakeCache.txt
-/cmake_install.cmake
-/Makefile
-/compile_commands.json
+# Node.js dependencies and build output
+**/node_modules/
+**/dist/
+**/coverage/
+**/*.tsbuildinfo
 
-# Qt / IDE generated files
-*.user
-*.qmlc
-*.jsc
-/.qt/
+# Local runtime data and secrets
+electron-rag-server/data/
+electron-rag-server/.env
+electron-rag-server/.env.*
+!electron-rag-server/.env.example
+
+# Downloaded model weights (keep setup instructions tracked)
+electron-rag-server/models/*
+!electron-rag-server/models/README.md
+
+# Logs and temporary files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db

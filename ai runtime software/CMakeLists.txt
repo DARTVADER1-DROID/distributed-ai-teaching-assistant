@@ -1,15 +1,10 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(TeachingAssistantRuntime
-    VERSION 0.1.0
-    DESCRIPTION "Qt Widgets desktop runtime for the AI teaching assistant"
-    LANGUAGES CXX
-)
+project(TeachingAssistantRuntime VERSION 0.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
-
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTOUIC OFF)
 set(CMAKE_AUTORCC ON)
@@ -22,16 +17,10 @@ add_executable(teaching_assistant_runtime
     include/ui/main_window.h
 )
 
-target_include_directories(teaching_assistant_runtime
-    PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/include
+target_include_directories(teaching_assistant_runtime PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
-
-target_link_libraries(teaching_assistant_runtime
-    PRIVATE
-        Qt6::Widgets
-)
-
+target_link_libraries(teaching_assistant_runtime PRIVATE Qt6::Widgets)
 target_compile_features(teaching_assistant_runtime PRIVATE cxx_std_17)
 
 if(MSVC)
@@ -41,6 +30,4 @@ else()
 endif()
 
 include(GNUInstallDirs)
-install(TARGETS teaching_assistant_runtime
-    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
-)
+install(TARGETS teaching_assistant_runtime RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})

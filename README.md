@@ -1,55 +1,42 @@
-# AI Runtime Software
+# Distributed AI Teaching Assistant
 
-C++17 + Qt 6 Widgets desktop runtime for the AI-powered teaching assistant.
+A modular project for building a distributed AI-assisted teaching system. The repository currently contains the **Electron RAG Server**, a local PDF ingestion and semantic retrieval backend.
 
-## Requirements
+## Current implementation
 
-- CMake 3.21 or newer
-- A C++17 compiler (MSVC, GCC, or Clang)
-- Qt 6.2 or newer, with the **Widgets** component
-- Ninja or Make (optional; use the generator available on your system)
+The `electron-rag-server/` package provides:
 
-## Build
+- PDF parsing and font/layout-aware validation.
+- Hierarchical extraction into Document, Heading and Paragraph nodes.
+- Tokenizer-bounded chunking with heading-path context.
+- Local BGE-M3 ONNX embeddings (1024 dimensions).
+- LanceDB persistence for course metadata and active chunk generations.
+- Course create, retrieve, update, delete and list operations.
+- Semantic retrieval with optional course-level filtering.
+- Express HTTP API, OpenAPI JSON and Swagger UI.
+- Windows setup and launch scripts.
 
-Run these commands from this directory:
+## Start here
 
-```sh
-cmake -S . -B build
-cmake --build build --config Release
-```
+Read the [Electron RAG Server README](./electron-rag-server/README.md) for runtime requirements, model setup, installation and launch instructions.
 
-Run the application:
+## Documentation
 
-- Linux: `./build/teaching_assistant_runtime`
-- Windows: `./build/Release/teaching_assistant_runtime.exe` (multi-config generators), or `./build/teaching_assistant_runtime.exe` (single-config generators)
-- macOS: `./build/teaching_assistant_runtime`
+| Document | Description |
+| --- | --- |
+| [Server README](./electron-rag-server/README.md) | Installation, configuration, launch and API entry points. |
+| [Architecture](./electron-rag-server/docs/ARCHITECTURE.md) | Components, boundaries, data flow and runtime constraints. |
+| [Ingestion and retrieval pipeline](./electron-rag-server/docs/PIPELINE.md) | Step-by-step PDF processing, chunking, embedding and search. |
+| [HTTP API reference](./electron-rag-server/docs/API.md) | Routes, request formats, responses and status codes. |
+| [Storage and data model](./electron-rag-server/docs/DATA-MODEL.md) | LanceDB tables, fields, generations and consistency behavior. |
+| [PDF validator guide](./electron-rag-server/VALIDATOR-GUIDE.md) | Exact font, heading hierarchy and closure rules for input PDFs. |
+| [Development and testing](./electron-rag-server/docs/DEVELOPMENT.md) | Install, build, test and local development workflow. |
+| [Troubleshooting](./electron-rag-server/docs/TROUBLESHOOTING.md) | Common setup, model, PDF and database failures. |
+| [VDB Manager](./electron-rag-server/vdb-manager/README.md) | Course lifecycle and vector database behavior. |
+| [Local BGE-M3 models](./electron-rag-server/models/README.md) | Pinned model files, download and verification. |
 
-If Qt is installed in a non-standard location, pass its CMake package directory:
+## Repository status and scope
 
-```sh
-cmake -S . -B build -DQt6_DIR=/path/to/Qt/6.x.x/<kit>/lib/cmake/Qt6
-```
+Documentation describes the implementation currently present in the repository. It does not imply that future teaching-assistant features, answer generation, authentication, a graphical client, or distributed deployment are implemented by this package.
 
-## Project layout
-
-```text
-app/                  Application entry point
-include/ui/           Public UI declarations
-src/ui/               UI implementations
-```
-
-## Current scope
-
-This is an intentionally small, buildable starting point: a Qt Widgets main
-window with a central runtime placeholder and status bar. Runtime services,
-course state, event-loop orchestration, audio, and AI integration are not
-implemented yet. Keep UI code separate from those future application/domain
-services.
-
-## Design direction
-
-- Keep the Qt layer responsible for presentation and user interaction.
-- Put runtime orchestration and domain logic in Qt-independent C++ modules.
-- Inject service interfaces into UI/controller classes rather than letting
-  widgets own infrastructure directly.
-- Add tests for domain and service modules before wiring hardware or AI backends.
+For current API behavior, the running service's Swagger UI at `/docs` and OpenAPI JSON at `/openapi.json` are the executable API references.

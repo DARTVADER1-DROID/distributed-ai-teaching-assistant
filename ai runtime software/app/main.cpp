@@ -5,7 +5,6 @@
 int main(int argc, char *argv[])
 {
     QApplication application(argc, argv);
-
     QApplication::setApplicationName("Teaching Assistant Runtime");
     QApplication::setOrganizationName("DARTVADER1-DROID");
 
