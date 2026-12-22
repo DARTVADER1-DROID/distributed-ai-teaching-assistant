@@ -1,45 +1,49 @@
-# AI Runtime Software
+# Teaching Assistant Desktop Runtime
 
-C++17 + Qt 6 Widgets desktop runtime for the AI-powered teaching assistant.
+Qt 6 Widgets application with camera capture and YOLOv8 ONNX inference.
 
 ## Requirements
 
 - CMake 3.21+
 - C++17 compiler (MSVC, GCC, or Clang)
-- Qt 6.2+ with the Widgets component
+- Qt 6.2+ modules: Widgets and Multimedia
+- OpenCV 4.x with core, imgproc, and dnn modules
+- YOLOv8 detection model exported to ONNX
 
 ## Build
 
-Run from this directory:
+    cmake -S . -B build
+    cmake --build build --config Release
 
-```sh
-cmake -S . -B build
-cmake --build build --config Release
-```
+For non-standard installations, provide Qt6_DIR and/or OpenCV_DIR during CMake configuration.
 
-Run `./build/teaching_assistant_runtime` on Linux/macOS. On Windows, run
-`build/Release/teaching_assistant_runtime.exe` with a multi-config generator,
-or `build/teaching_assistant_runtime.exe` with a single-config generator.
+## Run
 
-For a non-standard Qt installation, pass
-`-DQt6_DIR=/path/to/Qt/6.x.x/<kit>/lib/cmake/Qt6` to the configure command.
+Launch the application, turn the camera on, select a YOLOv8 ONNX model, then press Start YOLOv8. Starting YOLOv8 also requests camera startup.
 
-## Layout
+Export a compatible model with Ultralytics:
 
-- `app/`: application entry point
-- `include/ui/`: public UI declarations
-- `src/ui/`: UI implementations
+    yolo export model=yolov8n.pt format=onnx imgsz=640
 
-## Scope
+The initial adapter targets standard YOLOv8 detection outputs [1,84,8400] or [1,8400,84] for the COCO 80-class model at 640 input. It uses OpenCV DNN CPU inference, RGB input, 1/255 scaling, 640x640 letterboxing, confidence threshold 0.25, and class-wise NMS threshold 0.45.
 
-This is a minimal Qt Widgets starting point: a main window, central placeholder,
-and status bar. Course state, event-loop orchestration, audio, and AI services
-remain unimplemented. Keep domain and runtime services independent of Qt.
+Not supported yet: segmentation, pose, OBB, end-to-end/NMS-exported outputs, or custom output layouts. The ONNX model is not bundled.
 
-## Design direction
+## Architecture
 
-- Qt widgets handle presentation and user interaction only.
-- Runtime orchestration and domain logic belong in Qt-independent C++ modules.
-- Depend on service interfaces; inject implementations rather than coupling
-  widgets directly to infrastructure.
-- Add tests for domain and service modules before integrating hardware or AI.
+- contracts/VideoFrame: owned RGB24 pixels, dimensions, stride, sequence, and monotonic timestamp. No Qt Multimedia or OpenCV types.
+- CameraService: Qt Multimedia capture; publishes the framework-independent frame and preview image.
+- YoloService: loads ONNX and performs preprocessing, inference, and postprocessing on its own worker thread. A one-slot latest-frame queue prevents inference backlog.
+- ApplicationCoordinator: connects camera frames to YOLO and coordinates startup/shutdown.
+- CameraPanel and MainWindow: presentation and user interaction only.
+
+Frames are immutable shared_ptr values to avoid copying the pixel buffer for each consumer. Future model services should own their own bounded input policy.
+
+## Limitations
+
+- OpenCV DNN CPU backend only.
+- First available camera is selected; device selection/resolution controls are not implemented.
+- YOLO can load before camera startup completes; it waits for incoming frames.
+- Stopping YOLO currently stops the camera. Multiple future camera consumers will require shared camera-demand coordination.
+- Results are summarized in the status label; bounding-box overlay and structured detection events are not yet implemented.
+- Build and runtime validation must be performed against the target machine's Qt/OpenCV installation.
